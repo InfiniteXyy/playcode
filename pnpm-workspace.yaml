@@ -1,0 +1,7 @@
+minimumReleaseAgeExclude:
+  - react-resizable-panels@4.27.3
+  - '@iconify-json/devicon@1.2.91'
+  - '@iconify-json/lucide@1.2.166'
+  - unplugin-icons@24.0.1
+overrides:
+  'monaco-editor>dompurify': 3.5.1

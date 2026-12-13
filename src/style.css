@@ -1,4 +1,167 @@
-.xterm .xterm-viewport {
-  height: 100%;
+@import 'tailwindcss' source('./');
+@import 'tw-animate-css';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/jetbrains-mono';
+
+@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant data-open (&[data-state="open"]);
+@custom-variant data-closed (&[data-state="closed"]);
+@custom-variant data-checked (&[data-state="checked"]);
+@custom-variant data-unchecked (&[data-state="unchecked"]);
+
+@theme inline {
+  --font-sans: 'Geist Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', Consolas, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-editor: var(--editor);
+  --color-terminal: var(--terminal);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--muted);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--primary);
+}
+
+:root {
+  color-scheme: light;
+  --background: #f2f4f7;
+  --foreground: #171c24;
+  --card: #fafbfc;
+  --editor: #ffffff;
+  --terminal: #ffffff;
+  --popover: #ffffff;
+  --primary: #087c58;
+  --primary-foreground: #ffffff;
+  --muted: #e6eaf0;
+  --muted-foreground: #5b6474;
+  --destructive: #c42c46;
+  --border: #dbdfe6;
+  --input: #cdd2db;
+}
+
+.dark {
   color-scheme: dark;
+  --background: #0d0f12;
+  --foreground: #eef0f4;
+  --card: #1b1e23;
+  --editor: #15181d;
+  --terminal: #13161a;
+  --popover: #1c1f25;
+  --primary: #68e5b0;
+  --primary-foreground: #0a241b;
+  --muted: #2b3038;
+  --muted-foreground: #9ba4b2;
+  --destructive: #ff848c;
+  --border: #2b2f37;
+  --input: #353a43;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+    scrollbar-width: thin;
+    scrollbar-color: var(--input) transparent;
+  }
+
+  body {
+    @apply overflow-hidden bg-background text-sm text-foreground antialiased;
+  }
+
+  #app {
+    @apply flex h-dvh flex-col;
+  }
+
+  button:enabled,
+  [role='switch'] {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  .overview {
+    @apply m-auto w-full max-w-2xl overflow-auto p-6 text-base leading-relaxed sm:p-10;
+  }
+
+  .overview h1 {
+    @apply mt-3 mb-2 text-3xl font-semibold tracking-tight;
+  }
+
+  .overview p,
+  .overview noscript {
+    @apply text-muted-foreground;
+  }
+
+  .overview pre {
+    @apply mt-6 rounded-xl border bg-editor p-4 text-[13px] wrap-anywhere whitespace-pre-wrap sm:text-sm;
+  }
+
+  .overview nav {
+    @apply my-6 flex flex-wrap gap-x-5 gap-y-2 border-t pt-5;
+  }
+
+  .overview a {
+    @apply font-medium text-primary underline-offset-4 hover:underline aria-[current=page]:underline;
+  }
+
+  .panel {
+    @apply flex h-full min-w-0 flex-col overflow-hidden rounded-xl border shadow-xs;
+  }
+
+  .panel-header {
+    @apply flex h-11 shrink-0 items-center gap-1 border-b bg-card pr-2 pl-3 sm:h-12 sm:pr-3 sm:pl-4;
+  }
+
+  .panel-title {
+    @apply mr-auto flex min-w-0 items-center gap-2 text-sm font-medium;
+  }
+
+  .panel-title svg {
+    @apply size-[18px] shrink-0 text-primary;
+  }
+
+  .output,
+  .empty-output {
+    container-type: size;
+  }
+
+  .terminal-art {
+    display: grid;
+  }
+
+  .terminal-art::before {
+    content: '';
+    position: absolute;
+    inset: -20% -5%;
+    background-image: radial-gradient(var(--muted-foreground) 0.8px, transparent 1px);
+    background-size: 14px 14px;
+    mask-image: radial-gradient(ellipse, black 5%, transparent 70%);
+    opacity: 0.52;
+  }
+
+  @container (max-width: 410px) {
+    .output .duration {
+      display: none;
+    }
+  }
+
+  @container (max-height: 215px) {
+    .terminal-art {
+      zoom: 0.75;
+    }
+  }
+
+  @container (max-height: 140px) {
+    .terminal-art {
+      display: none;
+    }
+  }
 }

@@ -1,19 +1,17 @@
 {
   "compilerOptions": {
-    "target": "ESNext",
-    "lib": ["DOM", "DOM.Iterable", "ESNext"],
-    "allowJs": true,
-    "checkJs": false,
-    "skipLibCheck": true,
-    "esModuleInterop": true,
-    "strict": false,
-    "forceConsistentCasingInFileNames": true,
+    "target": "ES2023",
+    "lib": ["DOM", "DOM.Iterable", "ES2023"],
     "module": "ESNext",
-    "moduleResolution": "Node",
-    "resolveJsonModule": true,
-    "isolatedModules": true,
+    "moduleResolution": "bundler",
+    "paths": { "@/*": ["./src/*"] },
+    "types": ["node", "vite/client"],
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "strict": true,
     "noEmit": true,
-    "jsx": "react"
+    "allowImportingTsExtensions": true,
+    "jsx": "react-jsx"
   },
-  "include": ["./src"]
+  "include": ["src", "tests", "*.config.ts", "scripts/*.ts"]
 }

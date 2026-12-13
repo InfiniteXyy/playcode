@@ -1,4 +1,6 @@
 /node_modules/
 /dist/
 /.vscode/
+/playwright-report/
+/test-results/
 .DS_Store

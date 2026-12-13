@@ -1,7 +1,7 @@
-import React from 'react'
-import ReactDOM from 'react-dom'
+import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { initNavigation } from './module/navigation'
 import './style.css'
-import 'virtual:windi.css'
 
-ReactDOM.render(<App />, document.getElementById('app'))
+initNavigation()
+createRoot(document.getElementById('app')!).render(<App />)

@@ -1,49 +1,37 @@
-import create from 'zustand'
+import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { DefaultPythonCode, DefaultCppCode, DefaultTypescriptCode } from '../examples'
-import { Language } from './types'
-import { initWorker } from './utils'
+import { getLanguage, type LanguageId } from '../languages'
 
-export const useRunner = create(
-  persist<{
-    language: Language
-    codeMap: Record<Language, string>
-    workerMap: { [key in Language]?: { worker: Worker; messagePort: MessagePort } }
-    setCode: (code: string) => void
-    setLanguage: (language: string) => void
-    init: () => void
-    runCode: () => void
-  }>(
-    (set, get) => ({
-      workerMap: {},
-      codeMap: {
-        [Language.Cpp]: DefaultCppCode,
-        [Language.Python]: DefaultPythonCode,
-        [Language.TypeScript]: DefaultTypescriptCode,
-      },
-      language: Language.Cpp,
-      setCode: (code: string) => {
-        const state = get()
-        const codeMap = { ...state.codeMap, [state.language]: code }
-        set({ ...state, codeMap })
-      },
-      setLanguage: (language: Language) => set({ ...get(), language }),
-      init() {
-        set((state) => {
-          for (const language of Object.values(Language)) {
-            state.workerMap[language] = initWorker(language)
-          }
-        })
-      },
-      runCode() {
-        const { codeMap, language, workerMap } = get()
-        workerMap[language].messagePort.postMessage({ id: 'compileLinkRun', data: codeMap[language] })
-      },
-    }),
-    { name: 'runner-store', version: 2, blacklist: ['workerMap'] }
-  )
-)
-
-export const useMessagePort = () => {
-  return useRunner((state) => state.workerMap[state.language]?.messagePort)
+interface Drafts {
+  language: LanguageId
+  codeMap: Partial<Record<LanguageId, string>>
 }
+
+interface Store extends Drafts {
+  setLanguage: (language: LanguageId) => void
+  setCode: (language: LanguageId, code: string) => void
+}
+
+export const useRunner = create<Store>()(
+  persist(
+    (set) => ({
+      language: 'cpp',
+      codeMap: {},
+      setLanguage: (language) => set({ language }),
+      setCode: (language, code) => set(({ codeMap }) => ({ codeMap: { ...codeMap, [language]: code } })),
+    }),
+    {
+      name: 'runner-store',
+      version: 2,
+      partialize: ({ language, codeMap }) => ({ language, codeMap }),
+      merge(saved, state) {
+        const drafts = saved as Partial<Drafts> | undefined
+        // Read v2 drafts without reviving workerMap or stale actions.
+        const codeMap = Object.fromEntries(
+          Object.entries(drafts?.codeMap ?? {}).filter(([, value]) => typeof value === 'string'),
+        )
+        return { ...state, language: getLanguage(drafts?.language ?? '').id, codeMap }
+      },
+    },
+  ),
+)
