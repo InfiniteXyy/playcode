@@ -1,0 +1,6 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/sandrun-Bz8AhEMs.js","assets/types-Bi6zO7cJ.js"])))=>i.map(i=>d[i]);
+import{t as e}from"./_.contribution-BlPkOLTG.js";import{i as t}from"./index-d-OYUdy3.js";e({id:`ruby`,extensions:[`.rb`,`.rbx`,`.rjs`,`.gemspec`,`.pp`],filenames:[`rakefile`,`Gemfile`],aliases:[`Ruby`,`rb`],loader:()=>t(()=>import(`./ruby-DezsRK8O.js`),[])});var n={extension:`rb`,keywords:`alias and begin break case class def defined do else elsif end ensure false for if in module next nil not or puts print raise redo require rescue retry return self super then true undef unless until when while yield each map select attr_reader attr_accessor`,members:{"Math.":`cos exp log sin sqrt tan`,"File.":`basename dirname expand_path join open read write`},snippets:{def:`def \${1:name}($2)
+	$0
+end`,each:`each do |\${1:item}|
+	$0
+end`,puts:`puts $1`},loadRunner:async()=>(await t(async()=>{let{sandbox:e}=await import(`./sandrun-Bz8AhEMs.js`);return{sandbox:e}},__vite__mapDeps([0,1]))).sandbox(`ruby`)};export{n as default};

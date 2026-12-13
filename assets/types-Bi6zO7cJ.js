@@ -1,0 +1,1 @@
+function e(e){return new URL(`/playcode/runtimes/${e}`,location.origin).href}export{e as t};

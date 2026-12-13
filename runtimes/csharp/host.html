@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <base href="./" />
+    <title>PlayCode C#</title>
+  </head>
+  <body>
+    <script src="blazor-wasm.js"></script>
+    <script>
+      window.onmessage = async ({ data, source }) => {
+        if (source !== parent) return
+        try {
+          const result = await BlazorRunner.create().run(data)
+          parent.postMessage(
+            {
+              type: 'result',
+              output: result.output,
+              error: result.errors.map((e) => e.message).join('\n'),
+            },
+            '*',
+          )
+        } catch (error) {
+          parent.postMessage({ type: 'result', error: String(error) }, '*')
+        }
+      }
+      parent.postMessage({ type: 'ready' }, '*')
+    </script>
+  </body>
+</html>

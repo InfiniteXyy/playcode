@@ -1,0 +1,1 @@
+function e(e){return new Worker(`/playcode/assets/editor.worker-Bu_jJEPF.js`,{type:`module`,name:e?.name})}export{e as default};

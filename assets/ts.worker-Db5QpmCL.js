@@ -1,0 +1,1 @@
+function e(e){return new Worker(`/playcode/assets/ts.worker-BNMHOH1B.js`,{type:`module`,name:e?.name})}export{e as default};

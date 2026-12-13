@@ -1,0 +1,17 @@
+{
+  "compiler": {
+    "parts": [
+      "kotlin-compiler-worker.js.wasm.gz.0",
+      "kotlin-compiler-worker.js.wasm.gz.1"
+    ],
+    "gzBytes": 29687102,
+    "rawBytes": 75993025,
+    "rawSha256": "084f21aadcb264d44868d3c246b6fd314d876655c7b8a647e78e6410c5ffb95a"
+  },
+  "stdlib": {
+    "file": "kotlin-stdlib-js.bin.gz",
+    "gzBytes": 3304275,
+    "rawBytes": 10493338,
+    "rawSha256": "ca8fdeef1f5707f605bd52878e79cc6705fa3bb811d08052a66d46902aa38083"
+  }
+}
