@@ -1,5 +1,0 @@
-import{t as e}from"./_.contribution-BlPkOLTG.js";import{i as t}from"./index-d-OYUdy3.js";e({id:`php`,extensions:[`.php`,`.php4`,`.php5`,`.phtml`,`.ctp`],aliases:[`PHP`,`php`],mimetypes:[`application/x-php`],loader:()=>t(()=>import(`./php-nr791fC2.js`),[])});var n={extension:`php`,keywords:`abstract array as break case catch class const continue declare default do echo else elseif empty endfor endforeach endif endwhile enum extends false final finally fn for foreach function global if implements include instanceof interface isset namespace new null print private protected public require return static switch throw true try use while count strlen var_dump`,members:{"DateTime::":`createFromFormat createFromImmutable getLastErrors`},snippets:{echo:`echo $1;`,function:`function \${1:name}($2) {
-	$0
-}`,foreach:`foreach (\\$\${1:items} as \\$\${2:item}) {
-	$0
-}`},loadRunner:async()=>(await t(async()=>{let{inWorker:e}=await import(`./client-IvIte25-.js`);return{inWorker:e}},[])).inWorker(()=>new Worker(new URL(`/playcode/assets/worker-Djw9umwR.js`,``+import.meta.url),{type:`module`}))};export{n as default};

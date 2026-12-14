@@ -1,0 +1,1 @@
+function e(e,t,n){let r;function i(){r&&n(r),r=void 0}let a=async a=>{let{signal:o}=a;if(!r){let t=await e(o);if(o.aborted)return n(t);r=t}o.addEventListener(`abort`,i);let s;try{s=await t(r,a)}catch(e){throw o.aborted||i(),e}finally{o.removeEventListener(`abort`,i)}if(s)throw Error(s)};return a.dispose=i,a}export{e as t};

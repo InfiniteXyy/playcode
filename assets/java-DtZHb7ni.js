@@ -1,6 +1,0 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/sandrun-Bz8AhEMs.js","assets/types-Bi6zO7cJ.js"])))=>i.map(i=>d[i]);
-import{t as e}from"./_.contribution-BlPkOLTG.js";import{i as t}from"./index-d-OYUdy3.js";e({id:`java`,extensions:[`.java`,`.jav`],aliases:[`Java`,`java`],mimetypes:[`text/x-java-source`,`text/x-java`],loader:()=>t(()=>import(`./java-BEtHBSE6.js`),[])});var n={extension:`java`,keywords:`abstract boolean break byte case catch char class const continue default do double else enum extends false final finally float for if implements import instanceof int interface long native new null package private protected public record return short static super switch this throw throws true try var void while String Integer System ArrayList List Map HashMap Math println`,members:{"System.":`arraycopy currentTimeMillis err exit getProperty in nanoTime out`,"System.out.":`print printf println format flush`,"Math.":`abs ceil floor max min pow random round sqrt`},snippets:{main:`public static void main(String[] args) {
-	$0
-}`,sout:`System.out.println($1);`,class:`public class \${1:Main} {
-	$0
-}`},loadRunner:async()=>(await t(async()=>{let{sandbox:e}=await import(`./sandrun-Bz8AhEMs.js`);return{sandbox:e}},__vite__mapDeps([0,1]))).sandbox(`java`)};export{n as default};

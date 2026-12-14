@@ -1,5 +1,0 @@
-import{t as e}from"./_.contribution-BlPkOLTG.js";import{i as t}from"./index-d-OYUdy3.js";e({id:`lua`,extensions:[`.lua`],aliases:[`Lua`,`lua`],loader:()=>t(()=>import(`./lua-CsQS60Ue.js`),[])});var n={extension:`lua`,keywords:`and break do else elseif end false for function goto if in local nil not or repeat return then true until while ipairs pairs print require string table math type tonumber tostring`,members:{"math.":`abs ceil cos floor huge log max min pi random randomseed sin sqrt`,"string.":`byte char find format gsub len lower match rep sub upper`,"table.":`concat insert remove sort unpack`},snippets:{function:`function \${1:name}($2)
-	$0
-end`,print:`print($1)`,for:`for \${1:i} = 1, \${2:n} do
-	$0
-end`},loadRunner:async()=>(await t(async()=>{let{inWorker:e}=await import(`./client-IvIte25-.js`);return{inWorker:e}},[])).inWorker(()=>new Worker(new URL(`/playcode/assets/worker-BcyX8vsB.js`,``+import.meta.url),{type:`module`}))};export{n as default};

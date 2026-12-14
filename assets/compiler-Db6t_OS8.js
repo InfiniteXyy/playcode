@@ -1,1 +1,0 @@
-import{inWorker as e}from"./client-IvIte25-.js";import{t}from"./types-Bi6zO7cJ.js";var n=`/playcode/assets/compiler-worker-DCK5nzNW.js`;function r(r,i,a){let o={...i,baseUrl:t(r+`/`)};return e(()=>new Worker(n),{script:t(`${r}/${r}-wasm.global.js`),library:r+`Wasm`,args:a?[a,o]:[o]})}var i=e=>r(`clang`,{},e);export{i as clang,r as compiler};

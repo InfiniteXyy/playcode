@@ -1,4 +1,0 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/javascript-D9cyBzNH.js","assets/typescript-D0fhLcv0.js","assets/editor.api-Bddmx4Lf.js","assets/editor-D-mGZQrB.css","assets/sandrun-Bz8AhEMs.js","assets/types-Bi6zO7cJ.js"])))=>i.map(i=>d[i]);
-import{t as e}from"./_.contribution-BlPkOLTG.js";import{i as t}from"./index-d-OYUdy3.js";import"./register-BH2_rZhT.js";e({id:`javascript`,extensions:[`.js`,`.es6`,`.jsx`,`.mjs`,`.cjs`],firstLine:`^#!.*\\bnode`,filenames:[`jakefile`],aliases:[`JavaScript`,`javascript`,`js`],mimetypes:[`text/javascript`],loader:()=>t(()=>import(`./javascript-D9cyBzNH.js`),__vite__mapDeps([0,1,2,3]))});var n={extension:`js`,snippets:{log:`console.log($1)`,function:`function \${1:name}($2) {
-	$0
-}`},loadRunner:async()=>(await t(async()=>{let{sandbox:e}=await import(`./sandrun-Bz8AhEMs.js`);return{sandbox:e}},__vite__mapDeps([4,5]))).sandbox(`javascript`)};export{n as default};
