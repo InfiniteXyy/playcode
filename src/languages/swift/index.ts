@@ -14,5 +14,5 @@ export default {
     func: 'func ${1:name}($2) {\n\t$0\n}',
     print: 'print($1)',
   },
-  loadRunner: async () => (await import('./run')).default,
+  loadRunner: async () => (await import('./run')).default(),
 } satisfies LanguageSupport

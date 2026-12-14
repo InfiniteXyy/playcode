@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { languages as examples } from '../src/languages/metadata'
 
 const languages = [
   'C++',
@@ -27,24 +28,87 @@ async function select(page: Page, language: string) {
 async function replace(page: Page, code: string) {
   await page.locator('.source .view-line').first().click()
   await page.keyboard.press('ControlOrMeta+a')
-  if (code) await page.keyboard.insertText(code)
+  if (code.includes('\n')) {
+    // Paste whole programs so Monaco doesn't auto-close braces while typing.
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+    await page.evaluate((code) => navigator.clipboard.writeText(code), code)
+    await page.keyboard.press('ControlOrMeta+v')
+    await expect(page.locator('.source .view-line')).toHaveText(code.split('\n'))
+  } else if (code) await page.keyboard.insertText(code)
   else await page.keyboard.press('Backspace')
   await page.keyboard.press('Escape')
 }
 
-for (const language of languages) {
-  test(`runs ${language} in the browser`, async ({ page }) => {
+const warmToolchains = new Set(['C++', 'C', 'Go', 'Java', 'Kotlin', 'PHP', 'Ruby', 'Rust', 'Swift'])
+
+for (const { name: language, example } of Object.values(examples)) {
+  test(`runs ${language} in the browser`, async ({ page, context }) => {
     const errors: string[] = []
+    const downloads: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
+    context.on('request', (request) => {
+      const path = new URL(request.url()).pathname
+      if (/\.(wasm|gz|bin)(\.\d+)?$/.test(path)) downloads.push(path)
+    })
     await page.goto('./')
     await select(page, language)
-    await page.getByRole('button', { name: 'Run', exact: true }).click()
-    await expect(page.locator('.output [role=status]')).toHaveText(/Done|Error/, { timeout: 80_000 })
-    await expect(page.locator('.terminal-pane')).toContainText(`Hello, ${language}!`)
-    await expect(page.locator('.output [role=status]')).toHaveText('Done')
+    async function run(greeting: string) {
+      await page.getByRole('button', { name: 'Run', exact: true }).click()
+      await expect(page.locator('.output [role=status]')).toHaveText(/Done|Error/, { timeout: 80_000 })
+      await expect(page.locator('.output [role=status]')).toHaveText('Done')
+      await expect(page.locator('.terminal-pane')).toContainText(`${greeting}, ${language}!`)
+    }
+    await run('Hello')
+    if (warmToolchains.has(language)) expect(downloads.length).toBeGreaterThan(0)
+    downloads.length = 0
+    await replace(page, example.replace('Hello,', 'Updated,'))
+    await run('Updated')
+    if (warmToolchains.has(language)) expect(downloads).toEqual([])
     expect(errors).toEqual([])
   })
 }
+
+test('PHP starts with a clean filesystem on each run', async ({ page }) => {
+  await page.goto('./php/')
+  await replace(
+    page,
+    `<?php echo file_exists('/tmp/marker') ? 'stale' : 'clean'; file_put_contents('/tmp/marker', '1');`,
+  )
+  for (let i = 0; i < 2; i++) {
+    await page.locator('.run').click()
+    await expect(page.locator('.output [role=status]')).toHaveText('Done', { timeout: 20_000 })
+    await expect(page.locator('.terminal-pane')).toContainText('clean')
+  }
+})
+
+test('Go retries failed downloads, keeps the module after code errors and releases it on Stop', async ({
+  page,
+  context,
+}) => {
+  let downloads = 0
+  await context.route('**/go/yaegi.wasm', (route) => (++downloads === 1 ? route.abort() : route.continue()))
+  await page.goto('./go/')
+  const status = page.locator('.output [role=status]')
+  await page.locator('.run').click()
+  await expect(status).toHaveText('Error', { timeout: 15_000 })
+  await replace(page, 'package main\nfunc main() { missing() }')
+  await page.locator('.run').click()
+  await expect(status).toHaveText('Error', { timeout: 20_000 })
+  await expect(page.locator('.terminal-pane')).toContainText('missing')
+  await replace(page, 'package main\nimport "fmt"\nfunc main() { fmt.Println("started"); for {} }')
+  await page.locator('.run').click()
+  await expect(page.locator('.terminal-pane')).toContainText('started')
+  expect(downloads).toBe(2)
+  await page.getByRole('button', { name: 'Stop', exact: true }).click()
+  await expect(status).toHaveText('Stopped')
+  await expect(page.locator('iframe')).toHaveCount(0)
+  await replace(page, examples.go.example)
+  await page.locator('.run').click()
+  await expect(status).toHaveText('Done', { timeout: 20_000 })
+  await expect(page.locator('.terminal-pane')).toContainText('Hello, Go!')
+  await select(page, 'Python')
+  await expect(page.locator('iframe')).toHaveCount(0)
+})
 
 test('the menu loads icons without activating any runtimes', async ({ page, context }) => {
   const requests: string[] = []

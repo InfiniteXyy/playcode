@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { LanguageSupport } from '../languages'
 import { languages, type LanguageId } from '../languages/metadata'
+import type { Runner } from '../runtime/types'
 import { useRunner } from './runner'
 
 const initial = { id: 0, text: '', status: '', duration: 0 }
@@ -9,6 +10,7 @@ const outputLimit = 100_000
 export function useExecution(id: LanguageId, support?: LanguageSupport) {
   const [result, setResult] = useState(initial)
   const active = useRef<AbortController | null>(null)
+  const runner = useRef<Runner | null>(null)
   const started = useRef(0)
   const stop = useCallback((status = 'Stopped') => {
     const job = active.current
@@ -23,6 +25,8 @@ export function useExecution(id: LanguageId, support?: LanguageSupport) {
     () => () => {
       active.current?.abort()
       active.current = null
+      runner.current?.dispose?.()
+      runner.current = null
     },
     [],
   )
@@ -46,8 +50,9 @@ export function useExecution(id: LanguageId, support?: LanguageSupport) {
       if (size === outputLimit) stop('Output limit reached')
     }
     try {
-      const run = await support.loadRunner()
+      const run = runner.current ?? (await support.loadRunner())
       signal.throwIfAborted()
+      runner.current = run
       await run({ code, signal, write })
       if (!signal.aborted) stop('Done')
     } catch (error) {

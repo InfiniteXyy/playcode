@@ -16,5 +16,5 @@ export default {
     fn: 'fn ${1:name}($2) {\n\t$0\n}',
     let: 'let ${1:name} = ${2:value};',
   },
-  loadRunner: async () => (await import('./run')).default,
+  loadRunner: async () => (await import('./run')).default(),
 } satisfies LanguageSupport

@@ -1,4 +1,5 @@
-import { assets, type Runner } from '../../runtime/types'
+import { reusable } from '../../runtime/reusable'
+import { assets } from '../../runtime/types'
 
 interface SwiftSDK {
   createRuntime(): Promise<{
@@ -23,15 +24,20 @@ function loadSwift() {
   })
 }
 
-const run: Runner = async ({ code, write, signal }) => {
+async function createRuntime(signal: AbortSignal) {
   const sdk = (Reflect.get(globalThis, 'SwiftWasm') as SwiftSDK | undefined) ?? (await loadSwift())
   signal.throwIfAborted()
-  const runtime = await sdk.createRuntime()
-  if (signal.aborted) return runtime.destroy()
-  signal.addEventListener('abort', () => runtime.destroy())
-  const result = await runtime.run(code)
-  write(result.output)
-  if (!result.ok) throw new Error(result.error || 'Execution failed')
+  return sdk.createRuntime()
 }
 
-export default run
+export default function swift() {
+  return reusable(
+    createRuntime,
+    async (runtime, { code, write }) => {
+      const result = await runtime.run(code)
+      write(result.output)
+      if (!result.ok) return result.error || 'Execution failed'
+    },
+    (runtime) => runtime.destroy(),
+  )
+}

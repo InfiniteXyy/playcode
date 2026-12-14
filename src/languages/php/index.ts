@@ -14,7 +14,7 @@ export default {
     foreach: 'foreach (\\$${1:items} as \\$${2:item}) {\n\t$0\n}',
   },
   loadRunner: async () =>
-    (await import('../../runtime/client')).inWorker(
+    (await import('../../runtime/client')).reusableWorker(
       () => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }),
     ),
 } satisfies LanguageSupport
