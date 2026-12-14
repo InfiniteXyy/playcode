@@ -48,7 +48,7 @@ for (const { name: language, example } of Object.values(examples)) {
     page.on('pageerror', (error) => errors.push(error.message))
     context.on('request', (request) => {
       const path = new URL(request.url()).pathname
-      if (/\.(wasm|gz|bin)(\.\d+)?$/.test(path)) downloads.push(path)
+      if (/\.(wasm|gz|bin|zip|dat)(\.\d+)?$|\/sandrun\/(wasi|sucrase)\.js$/.test(path)) downloads.push(path)
     })
     await page.goto('./')
     await select(page, language)
@@ -59,11 +59,15 @@ for (const { name: language, example } of Object.values(examples)) {
       await expect(page.locator('.terminal-pane')).toContainText(`${greeting}, ${language}!`)
     }
     await run('Hello')
-    if (warmToolchains.has(language)) expect(downloads.length).toBeGreaterThan(0)
+    if (language !== 'JavaScript') expect(downloads.length).toBeGreaterThan(0)
     downloads.length = 0
     await replace(page, example.replace('Hello,', 'Updated,'))
     await run('Updated')
     if (warmToolchains.has(language)) expect(downloads).toEqual([])
+    downloads.length = 0
+    await page.reload()
+    await run('Updated')
+    expect(downloads).toEqual([])
     expect(errors).toEqual([])
   })
 }
@@ -86,7 +90,7 @@ test('Go retries failed downloads, keeps the module after code errors and releas
   context,
 }) => {
   let downloads = 0
-  await context.route('**/go/yaegi.wasm', (route) => (++downloads === 1 ? route.abort() : route.continue()))
+  await context.route('**/go/yaegi.wasm*', (route) => (++downloads === 1 ? route.abort() : route.continue()))
   await page.goto('./go/')
   const status = page.locator('.output [role=status]')
   await page.locator('.run').click()
@@ -106,8 +110,59 @@ test('Go retries failed downloads, keeps the module after code errors and releas
   await page.locator('.run').click()
   await expect(status).toHaveText('Done', { timeout: 20_000 })
   await expect(page.locator('.terminal-pane')).toContainText('Hello, Go!')
+  expect(downloads).toBe(2)
   await select(page, 'Python')
   await expect(page.locator('iframe')).toHaveCount(0)
+})
+
+test('Go refreshes only outdated files and can run with their downloads blocked', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const wasm = new URL('runtimes/go/yaegi.wasm', baseURL).href
+  const wasi = new URL('runtimes/sandrun/wasi.js', baseURL).href
+  const downloads: string[] = []
+  context.on('request', (request) => {
+    const url = request.url().split('?')[0]
+    if (url === wasm || url === wasi) downloads.push(url)
+  })
+  const run = async () => {
+    await page.locator('.run').click()
+    await expect(page.locator('.output [role=status]')).toHaveText('Done', { timeout: 20_000 })
+    await expect(page.locator('.terminal-pane')).toContainText('Hello, Go!')
+  }
+  await page.goto('./go/')
+  await run()
+  expect(downloads.sort()).toEqual([wasm, wasi].sort())
+  await page.evaluate(async (url) => {
+    const cache = await caches.open('playcode-runtimes-v1')
+    await cache.put(url, new Response('old version', { headers: { 'X-PlayCode-Hash': 'old' } }))
+  }, wasi)
+  downloads.length = 0
+  await page.reload()
+  await run()
+  expect(downloads).toEqual([wasi])
+  downloads.length = 0
+  await context.route(/\/(yaegi\.wasm|wasi\.js)(\?|$)/, (route) => route.abort())
+  await page.reload()
+  await run()
+  expect(downloads).toEqual([])
+  await expect(page.locator('iframe')).toHaveAttribute('sandbox', 'allow-scripts')
+})
+
+test('Go still runs when browser storage is unavailable', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'caches', {
+      get() {
+        throw new DOMException('Storage disabled', 'SecurityError')
+      },
+    })
+  })
+  await page.goto('./go/')
+  await page.locator('.run').click()
+  await expect(page.locator('.output [role=status]')).toHaveText('Done', { timeout: 20_000 })
+  await expect(page.locator('.terminal-pane')).toContainText('Hello, Go!')
 })
 
 test('the menu loads icons without activating any runtimes', async ({ page, context }) => {

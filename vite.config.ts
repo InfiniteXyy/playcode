@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import Icons from 'unplugin-icons/vite'
 import { viteStaticCopy } from 'vite-plugin-static-copy'
-import { runtimeAssets } from './scripts/runtimes.ts'
+import { hashesFor, runtimeAssets } from './scripts/runtimes.ts'
 import { staticPages } from './scripts/pages.tsx'
 import { previewImage } from './src/site.ts'
 
@@ -20,6 +20,10 @@ const cors: Connect.NextHandleFunction = (_, res, next) => {
 
 export default defineConfig({
   base,
+  define: {
+    __RUNTIME_HASHES__: JSON.stringify(hashesFor('go', 'java', 'ruby', 'sandrun', 'lua', 'python', 'php')),
+    __CSHARP_HASHES__: JSON.stringify(hashesFor('csharp')),
+  },
   resolve: { alias: { '@': resolve(import.meta.dirname, 'src') } },
   plugins: [
     react(),

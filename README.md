@@ -69,7 +69,9 @@ Open **Shortcuts** in the status bar for a quick reference.
 
 ## Languages and runtimes
 
-Opening the menu loads language icons. Selecting a language loads its editor support. The compiler or runtime downloads on the first run. C, C++, Go, Java, Kotlin, PHP, Ruby, Rust and Swift reuse the loaded toolchain for subsequent runs. Each run executes the current code. Clicking **Stop**, switching languages or reloading the page releases the toolchain from memory.
+Opening the menu loads language icons. Selecting a language loads its editor support. The compiler or runtime downloads on the first run. When the browser allows storage, PlayCode saves WASM and toolchain files in Cache Storage. After a reload or language switch, the runtime still needs to initialize, but it can reuse those files. Changed or evicted files download on demand.
+
+C, C++, Go, Java, Kotlin, PHP, Ruby, Rust and Swift also reuse the toolchain in memory for consecutive runs. Each run executes the current code. Clicking **Stop**, switching languages or reloading the page releases the toolchain from memory.
 
 | Language | Download | Browser runtime |
 | --- | --- | --- |
