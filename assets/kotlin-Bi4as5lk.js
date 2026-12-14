@@ -1,6 +1,0 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/compiler-D13ypAfb.js","assets/client-CPZQ_TpX.js","assets/reusable-BxoZCc42.js","assets/types-Bi6zO7cJ.js"])))=>i.map(i=>d[i]);
-import{t as e}from"./_.contribution-BlPkOLTG.js";import{i as t}from"./index-PJT_5vbF.js";e({id:`kotlin`,extensions:[`.kt`,`.kts`],aliases:[`Kotlin`,`kotlin`],mimetypes:[`text/x-kotlin-source`,`text/x-kotlin`],loader:()=>t(()=>import(`./kotlin-BOotOW0E.js`),[])});var n={extension:`kt`,keywords:`as break by class companion constructor continue data do else false for fun if import in interface is object override package private public return sealed super suspend this throw true try typealias val var when while Int String Boolean List println listOf`,members:{"Int.":`MAX_VALUE MIN_VALUE SIZE_BITS SIZE_BYTES`,"Double.":`MAX_VALUE MIN_VALUE NaN NEGATIVE_INFINITY POSITIVE_INFINITY`,"kotlin.":`collections io math random ranges sequences text time`},snippets:{fun:`fun \${1:name}($2) {
-	$0
-}`,main:`fun main() {
-	$0
-}`,println:`println($1)`},loadRunner:async()=>(await t(async()=>{let{compiler:e}=await import(`./compiler-D13ypAfb.js`);return{compiler:e}},__vite__mapDeps([0,1,2,3]))).compiler(`kotlin`,{target:`js`})};export{n as default};

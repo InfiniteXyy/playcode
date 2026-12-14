@@ -1,0 +1,6 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/client-CPZQ_TpX.js","assets/reusable-BxoZCc42.js"])))=>i.map(i=>d[i]);
+import{t as e}from"./_.contribution-BlPkOLTG.js";import{i as t}from"./index-PNzcH8Vg.js";e({id:`lua`,extensions:[`.lua`],aliases:[`Lua`,`lua`],loader:()=>t(()=>import(`./lua-CsQS60Ue.js`),[])});var n={extension:`lua`,keywords:`and break do else elseif end false for function goto if in local nil not or repeat return then true until while ipairs pairs print require string table math type tonumber tostring`,members:{"math.":`abs ceil cos floor huge log max min pi random randomseed sin sqrt`,"string.":`byte char find format gsub len lower match rep sub upper`,"table.":`concat insert remove sort unpack`},snippets:{function:`function \${1:name}($2)
+	$0
+end`,print:`print($1)`,for:`for \${1:i} = 1, \${2:n} do
+	$0
+end`},loadRunner:async()=>(await t(async()=>{let{inWorker:e}=await import(`./client-CPZQ_TpX.js`);return{inWorker:e}},__vite__mapDeps([0,1]))).inWorker(()=>new Worker(new URL(`/playcode/assets/worker-B5N2_9L4.js`,``+import.meta.url),{type:`module`}))};export{n as default};

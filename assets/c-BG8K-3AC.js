@@ -1,0 +1,5 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/compiler-DgZ1WVYG.js","assets/client-CPZQ_TpX.js","assets/reusable-BxoZCc42.js","assets/types-Bi6zO7cJ.js"])))=>i.map(i=>d[i]);
+import"./register-CJ-b7pla.js";import{i as e}from"./index-PNzcH8Vg.js";var t={extension:`c`,keywords:`auto break case char const continue default do double else enum extern float for goto if inline int long register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while printf fprintf scanf fgets NULL malloc free memcpy strlen size_t`,snippets:{main:`int main(void) {
+	$0
+	return 0;
+}`,printf:'printf("${1:%d}\\n", ${2:value});',include:"#include <${1:stdio.h}>"},loadRunner:async()=>(await e(async()=>{let{clang:e}=await import(`./compiler-DgZ1WVYG.js`);return{clang:e}},__vite__mapDeps([0,1,2,3]))).clang(`c`)};export{t as default};

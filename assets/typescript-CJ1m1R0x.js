@@ -1,0 +1,4 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/typescript-D0fhLcv0.js","assets/editor.api-Bddmx4Lf.js","assets/editor-D-mGZQrB.css","assets/sandrun-eC30yuBK.js","assets/cache-C_ifIDHd.js","assets/types-Bi6zO7cJ.js","assets/reusable-BxoZCc42.js"])))=>i.map(i=>d[i]);
+import{t as e}from"./_.contribution-BlPkOLTG.js";import{i as t}from"./index-PNzcH8Vg.js";import"./register-DP21mJ4q.js";e({id:`typescript`,extensions:[`.ts`,`.tsx`,`.cts`,`.mts`],aliases:[`TypeScript`,`ts`,`typescript`],mimetypes:[`text/typescript`],loader:()=>t(()=>import(`./typescript-D0fhLcv0.js`),__vite__mapDeps([0,1,2]))});var n={extension:`ts`,snippets:{log:`console.log($1)`,interface:`interface \${1:Name} {
+	$0
+}`},loadRunner:async()=>(await t(async()=>{let{sandbox:e}=await import(`./sandrun-eC30yuBK.js`);return{sandbox:e}},__vite__mapDeps([3,4,5,6]))).sandbox(`typescript`)};export{n as default};

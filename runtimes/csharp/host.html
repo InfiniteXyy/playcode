@@ -9,6 +9,23 @@
   <body>
     <script src="blazor-wasm.js"></script>
     <script>
+      // Ask the parent for just the assemblies and locale data Blazor selects.
+      const request = window.fetch.bind(window)
+      window.fetch = (input, init) => {
+        const url = new URL(input instanceof Request ? input.url : input, document.baseURI)
+        const path = url.href.slice(document.baseURI.length)
+        if (!url.href.startsWith(document.baseURI) || !/\.(wasm|zip|dat)$/.test(path)) return request(input, init)
+        return new Promise((resolve, reject) => {
+          const { port1, port2 } = new MessageChannel()
+          port1.onmessage = ({ data }) => {
+            port1.close()
+            if (data) resolve(new Response(data))
+            else reject(new Error('Could not load ' + path))
+          }
+          parent.postMessage({ type: 'asset', path }, '*', [port2])
+        })
+      }
+
       window.onmessage = async ({ data, source }) => {
         if (source !== parent) return
         try {

@@ -8,7 +8,7 @@
 // for later runs; each run still gets fresh program state (a new interpreter,
 // VM, database or module instance), so runs can't see each other.
 export function workerMain() {
-    const scope = self;
+    const scope = self; let resources;
     let current = "";
     const post = (msg) => scope.postMessage({ ...msg, id: current });
     const write = (stream) => (text) => post({ type: "output", stream, text });
@@ -16,13 +16,23 @@ export function workerMain() {
     const stderr = write("stderr");
     // Runtimes are loaded from URLs at run time. The comments stop bundlers that
     // process this file (it ships as a module too) from trying to resolve them.
-    const importUrl = (url) => import(/* webpackIgnore: true */ /* @vite-ignore */ /* turbopackIgnore: true */ url);
+    
+    const importUrl = async (url) => {
+      const file = resources?.[url];
+      if (!file) return importRemote(url);
+      const local = URL.createObjectURL(file);
+      try { return await importRemote(local); }
+      finally { URL.revokeObjectURL(local); }
+    };
+    const importRemote = (url) => import(/* webpackIgnore: true */ /* @vite-ignore */ /* turbopackIgnore: true */ url);
     // Report download progress of runtime files. Each worker serves one engine,
     // which the first message names.
     let engine = "";
     const nativeFetch = scope.fetch.bind(scope);
     scope.fetch = async (input, init) => {
-        const response = await nativeFetch(input, init);
+        
+    if (resources?.[input]) return new Response(resources[input]);
+    const response = await nativeFetch(input, init);
         if (!response.ok || !response.body)
             return response;
         const url = response.url || String(input);
@@ -221,7 +231,7 @@ export function workerMain() {
             return lib.createVM;
         }),
         ruby: (job) => once("ruby", async () => {
-            scope.importScripts(job.runtimes.rubyjs + "dist/browser.umd.js");
+            await importUrl(job.runtimes.rubyjs + "dist/browser.umd.js");
             return WebAssembly.compileStreaming(fetch(job.runtimes.ruby + "dist/ruby+stdlib.wasm"));
         }),
     };
@@ -500,7 +510,7 @@ SET search_path TO public;`);
         },
     };
     scope.onmessage = async (event) => {
-        const msg = event.data;
+        const msg = event.data; resources = msg.resources;
         engine = msg.engine;
         if (msg.type === "preload") {
             // Load in the background; a failure surfaces on the next real run.

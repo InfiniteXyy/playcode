@@ -1,0 +1,6 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/client-CPZQ_TpX.js","assets/reusable-BxoZCc42.js"])))=>i.map(i=>d[i]);
+import{t as e}from"./_.contribution-BlPkOLTG.js";import{i as t}from"./index-PNzcH8Vg.js";e({id:`php`,extensions:[`.php`,`.php4`,`.php5`,`.phtml`,`.ctp`],aliases:[`PHP`,`php`],mimetypes:[`application/x-php`],loader:()=>t(()=>import(`./php-nr791fC2.js`),[])});var n={extension:`php`,keywords:`abstract array as break case catch class const continue declare default do echo else elseif empty endfor endforeach endif endwhile enum extends false final finally fn for foreach function global if implements include instanceof interface isset namespace new null print private protected public require return static switch throw true try use while count strlen var_dump`,members:{"DateTime::":`createFromFormat createFromImmutable getLastErrors`},snippets:{echo:`echo $1;`,function:`function \${1:name}($2) {
+	$0
+}`,foreach:`foreach (\\$\${1:items} as \\$\${2:item}) {
+	$0
+}`},loadRunner:async()=>(await t(async()=>{let{reusableWorker:e}=await import(`./client-CPZQ_TpX.js`);return{reusableWorker:e}},__vite__mapDeps([0,1]))).reusableWorker(()=>new Worker(new URL(`/playcode/assets/worker-B5lcSru5.js`,``+import.meta.url),{type:`module`}))};export{n as default};

@@ -121,7 +121,7 @@ export function createRunner(options = {}) {
             return new Promise((resolve) => {
                 pending.set(id, { engine, stdout: "", stderr: "", onOutput: request.onOutput, resolve });
                 frame.contentWindow.postMessage({
-                    type: "run",
+                    type: "run", resources: options.resources,
                     id,
                     engine,
                     code: files[0].content,

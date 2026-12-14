@@ -9,7 +9,16 @@
 // concatenates the parts, and inflates them with DecompressionStream. The
 // generated image is untouched.
 (() => {
-  const realFetch = self.fetch.bind(self);
+  
+      const realFetch = url => new Promise((resolve, reject) => {
+        const {port1, port2} = new MessageChannel();
+        port1.onmessage = ({data}) => {
+          port1.close();
+          if (data) resolve(new Response(data));
+          else reject(new Error('Could not load ' + url));
+        };
+        self.postMessage({type:'asset', url:String(url)}, [port2]);
+      });
   const COMPRESSED = /\.(wasm|bin)$/;
   const isGzip = (bytes) => bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
 

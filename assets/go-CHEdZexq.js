@@ -1,0 +1,6 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/sandrun-eC30yuBK.js","assets/cache-C_ifIDHd.js","assets/types-Bi6zO7cJ.js","assets/reusable-BxoZCc42.js"])))=>i.map(i=>d[i]);
+import{t as e}from"./_.contribution-BlPkOLTG.js";import{i as t}from"./index-PNzcH8Vg.js";e({id:`go`,extensions:[`.go`],aliases:[`Go`],loader:()=>t(()=>import(`./go-C-y9NEjX.js`),[])});var n={extension:`go`,keywords:`break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var bool byte error int int64 float64 rune string append cap close copy delete len make new nil panic print println recover fmt Println Printf Sprintf`,members:{"fmt.":`Errorf Fprint Fprintf Fprintln Print Printf Println Scan Scanf Scanln Sprint Sprintf Sprintln`,"strings.":`Contains Count HasPrefix HasSuffix Index Join Split ToLower ToUpper TrimSpace`},snippets:{main:`func main() {
+	$0
+}`,func:`func \${1:name}($2) $3 {
+	$0
+}`,println:`fmt.Println($1)`},loadRunner:async()=>(await t(async()=>{let{sandbox:e}=await import(`./sandrun-eC30yuBK.js`);return{sandbox:e}},__vite__mapDeps([0,1,2,3]))).sandbox(`go`)};export{n as default};
