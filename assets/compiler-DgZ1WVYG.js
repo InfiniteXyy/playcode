@@ -1,1 +1,0 @@
-import{reusableWorker as e}from"./client-CPZQ_TpX.js";import{t}from"./types-Bi6zO7cJ.js";function n(n,r,i){let a={...r,baseUrl:t(n+`/`)};return e(()=>new Worker(t(`compiler-worker.js`)),{script:t(`${n}/${n}-wasm.global.js`),library:n+`Wasm`,args:i?[i,a]:[a]})}var r=e=>n(`clang`,{},e);export{r as clang,n as compiler};
