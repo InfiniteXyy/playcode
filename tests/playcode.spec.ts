@@ -82,7 +82,14 @@ test('FTLC distinguishes C++ diagnostics from program output and nonzero exits',
   await expect(terminal).toContainText('main.cpp:1:')
   await expect(terminal).toContainText('missing')
 
-  await replace(page, '#include <iostream>\nint main() { std::cerr << "from stderr"; return 7; }')
+  await replace(
+    page,
+    `#include <iostream>
+int main() {
+    std::cerr << "from stderr";
+    return 7;
+}`,
+  )
   await page.locator('.run').click()
   await expect(terminal).toContainText('from stderr')
   await expect(terminal).toContainText('Exited with code 7')
@@ -101,7 +108,15 @@ test('C and C++ share the FTLC download across Stop and language changes', async
     if (new URL(request.url()).pathname.endsWith('/runtimes/ftlc/ftlc.wasm')) downloads++
   })
   await page.goto('./c/')
-  await replace(page, '#include <stdio.h>\nint main(void) { puts("started"); fflush(stdout); for (;;) {} }')
+  await replace(
+    page,
+    `#include <stdio.h>
+int main(void) {
+    puts("started");
+    fflush(stdout);
+    for (;;) {}
+}`,
+  )
   expect(downloads).toBe(0)
   await page.locator('.run').click()
   await expect(page.locator('.terminal-pane')).toContainText('started', { timeout: 20_000 })
