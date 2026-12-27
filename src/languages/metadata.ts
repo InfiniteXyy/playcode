@@ -3,7 +3,7 @@ export const languages = {
   cpp: {
     name: 'C++',
     description:
-      'Compile and run C++ online with Clang. Try the std::cout example, edit the program and see the output in your browser.',
+      'Compile and run C++ online with FTLC. Try the std::cout example, edit the program and see the output in your browser.',
     example: `#include <iostream>
 
 int main() {
@@ -14,7 +14,7 @@ int main() {
   c: {
     name: 'C',
     description:
-      'Write and run C online with Clang. Start with a small program that prints a line using puts from stdio.h, then try your own code.',
+      'Write and run C online with FTLC. Start with a small program that prints a line using puts from stdio.h, then try your own code.',
     example: `#include <stdio.h>
 
 int main(void) {

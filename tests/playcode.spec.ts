@@ -72,6 +72,50 @@ for (const { name: language, example } of Object.values(examples)) {
   })
 }
 
+test('FTLC distinguishes C++ diagnostics from program output and nonzero exits', async ({ page }) => {
+  await page.goto('./cpp/')
+  const status = page.locator('.output [role=status]')
+  const terminal = page.locator('.terminal-pane')
+  await replace(page, 'int main() { return missing; }')
+  await page.locator('.run').click()
+  await expect(status).toHaveText('Error', { timeout: 20_000 })
+  await expect(terminal).toContainText('main.cpp:1:')
+  await expect(terminal).toContainText('missing')
+
+  await replace(page, '#include <iostream>\nint main() { std::cerr << "from stderr"; return 7; }')
+  await page.locator('.run').click()
+  await expect(terminal).toContainText('from stderr')
+  await expect(terminal).toContainText('Exited with code 7')
+  await expect(terminal).not.toContainText('missing')
+  await expect(status).toHaveText('Error')
+
+  await replace(page, examples.cpp.example)
+  await page.locator('.run').click()
+  await expect(status).toHaveText('Done')
+  await expect(terminal).toContainText('Hello, C++!')
+})
+
+test('C and C++ share the FTLC download across Stop and language changes', async ({ page, context }) => {
+  let downloads = 0
+  context.on('request', (request) => {
+    if (new URL(request.url()).pathname.endsWith('/runtimes/ftlc/ftlc.wasm')) downloads++
+  })
+  await page.goto('./c/')
+  await replace(page, '#include <stdio.h>\nint main(void) { puts("started"); fflush(stdout); for (;;) {} }')
+  expect(downloads).toBe(0)
+  await page.locator('.run').click()
+  await expect(page.locator('.terminal-pane')).toContainText('started', { timeout: 20_000 })
+  await page.getByRole('button', { name: 'Stop', exact: true }).click()
+  await expect(page.locator('.output [role=status]')).toHaveText('Stopped')
+  expect(downloads).toBe(1)
+
+  await select(page, 'C++')
+  await page.locator('.run').click()
+  await expect(page.locator('.output [role=status]')).toHaveText('Done', { timeout: 20_000 })
+  await expect(page.locator('.terminal-pane')).toContainText('Hello, C++!')
+  expect(downloads).toBe(1)
+})
+
 test('PHP starts with a clean filesystem on each run', async ({ page }) => {
   await page.goto('./php/')
   await replace(
@@ -182,7 +226,7 @@ test('the menu loads icons without activating any runtimes', async ({ page, cont
   await page.keyboard.press('ControlOrMeta+Enter')
   await expect(page.locator('.terminal-pane')).toContainText('Hello, Python!', { timeout: 25_000 })
   expect(requests.some((path) => path.endsWith('pyodide.asm.wasm'))).toBe(true)
-  expect(requests.some((path) => path.includes('/runtimes/clang/'))).toBe(false)
+  expect(requests.some((path) => path.includes('/runtimes/ftlc/'))).toBe(false)
 })
 
 test('preserves old drafts, empty edits and the last language across reloads', async ({ page }) => {

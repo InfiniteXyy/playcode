@@ -188,6 +188,12 @@ importers:
 
   .:
     dependencies:
+      '@ai-ecoverse/wasi-ftlc':
+        specifier: 0.4.23-1
+        version: 0.4.23-1
+      '@bjorn3/browser_wasi_shim':
+        specifier: 0.4.2
+        version: 0.4.2
       '@browserrun/go':
         specifier: 0.1.0
         version: 0.1.0
@@ -206,9 +212,6 @@ importers:
       '@live-codes/blazor-wasm':
         specifier: 0.1.1
         version: 0.1.1
-      '@live-codes/clang-wasm':
-        specifier: 0.3.0
-        version: 0.3.0
       '@live-codes/kotlin-wasm':
         specifier: 0.4.1
         version: 0.4.1
@@ -332,6 +335,10 @@ importers:
         version: 4.1.1(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0))
 
 packages:
+
+  '@ai-ecoverse/wasi-ftlc@0.4.23-1':
+    resolution: {integrity: sha512-mTCGaSZPMyjjKugXrvIKH7zX6fVPNi2wJwuf7GbxAS87NSWGC9INydncjRYkgZEZVaTiDhoCGvjJV7n/Q1vX+w==}
+    engines: {slicc-kernel: '>=1.196.0'}
 
   '@antfu/install-pkg@1.1.0':
     resolution: {integrity: sha512-MGQsmw10ZyI+EJo45CdSER4zEb+p31LpDAFp2Z3gkSd1yqVZGi0Ebx++YTEMonJy4oChEMLsxZ64j8FH6sSqtQ==}
@@ -469,11 +476,6 @@ packages:
 
   '@live-codes/blazor-wasm@0.1.1':
     resolution: {integrity: sha512-yZLVQpyIvTW/zLA00umVDOoOIuGZ3SI+ZjGlc4ikOmxsLx//Dk18p8QqWyXtkURGLq2Y65OP4A7zMGa8io1sJg==}
-
-  '@live-codes/clang-wasm@0.3.0':
-    resolution: {integrity: sha512-huXYRvmE1hwZfykw71W9/5N0Yz0yFhOPreg5cZaWGp29IY+v4w04vXUpXPPJxUftnNF41DzPG4LgoWGFeSxV9g==}
-    engines: {node: '>=20'}
-    hasBin: true
 
   '@live-codes/kotlin-wasm@0.4.1':
     resolution: {integrity: sha512-k8RR+9ftjj+H0AtxnOPiNp52LeFs1ppQp4zj0wabs2GbEl7skWzHS4hv2ndHT+uomxDLp3KNvZWj3RfR34d7kw==}
@@ -1652,12 +1654,6 @@ packages:
   '@vscode/diff@0.0.2-145':
     resolution: {integrity: sha512-atPcmNrAU4B8OsbrmqYlHbZREt//m8z52o400YA8uuvq3Be5wnmIhLoLqhMum7Jv7kRC0FE+m3WAUbaZF681wg==}
 
-  '@wasm-idle/core@1.6.0':
-    resolution: {integrity: sha512-WnpamGvF6I8W+sCu0vSonigwBU/mnMiAlyOKxwsPUVemIzaYqI8yavnnL/Eco8gD00bLbd/V9GMC6eXWWh9mSA==}
-
-  '@wasm-idle/llvm-core@1.6.0':
-    resolution: {integrity: sha512-mFglzZsf+N057L0TTQ6ZZTU751suml6f7NbhIKn/bt+N5DirUDQ822NfwYiPu1OvsyAWlPL0N0jHSSYPS8tG6A==}
-
   '@xterm/addon-fit@0.11.0':
     resolution: {integrity: sha512-jYcgT6xtVYhnhgxh3QgYDnnNMYTcf8ElbxxFzX0IZo+vabQqSPAjC3c1wJrKB5E19VwQei89QCiZZP86DCPF7g==}
 
@@ -1826,9 +1822,6 @@ packages:
     peerDependenciesMeta:
       picomatch:
         optional: true
-
-  fflate@0.8.3:
-    resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
 
   filename-reserved-regex@2.0.0:
     resolution: {integrity: sha512-lc1bnsSr4L4Bdif8Xb/qrtokGbq5zlsms/CYH8PP+WtCkGNF65DPiQY8vG3SakEdRn8Dlnm+gW/qWKKjS5sZzQ==}
@@ -2509,6 +2502,8 @@ packages:
 
 snapshots:
 
+  '@ai-ecoverse/wasi-ftlc@0.4.23-1': {}
+
   '@antfu/install-pkg@1.1.0':
     dependencies:
       package-manager-detector: 1.10.0
@@ -2684,11 +2679,6 @@ snapshots:
       '@jridgewell/sourcemap-codec': 1.6.0
 
   '@live-codes/blazor-wasm@0.1.1': {}
-
-  '@live-codes/clang-wasm@0.3.0':
-    dependencies:
-      '@bjorn3/browser_wasi_shim': 0.4.2
-      '@wasm-idle/llvm-core': 1.6.0
 
   '@live-codes/kotlin-wasm@0.4.1': {}
 
@@ -3774,16 +3764,6 @@ snapshots:
 
   '@vscode/diff@0.0.2-145': {}
 
-  '@wasm-idle/core@1.6.0':
-    dependencies:
-      fflate: 0.8.3
-
-  '@wasm-idle/llvm-core@1.6.0':
-    dependencies:
-      '@bjorn3/browser_wasi_shim': 0.4.2
-      '@wasm-idle/core': 1.6.0
-      fflate: 0.8.3
-
   '@xterm/addon-fit@0.11.0': {}
 
   '@xterm/xterm@6.0.0': {}
@@ -3931,8 +3911,6 @@ snapshots:
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
-
-  fflate@0.8.3: {}
 
   filename-reserved-regex@2.0.0: {}
 

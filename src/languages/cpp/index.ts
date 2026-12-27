@@ -15,5 +15,5 @@ export default {
     include: '#include <${1:iostream}>',
     for: 'for (int ${1:i} = 0; $1 < ${2:n}; ++$1) {\n\t$0\n}',
   },
-  loadRunner: async () => (await import('../../runtime/compiler')).clang('cpp'),
+  loadRunner: async () => (await import('../../runtime/compiler')).ftlc('cpp'),
 } satisfies LanguageSupport

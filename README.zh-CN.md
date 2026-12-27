@@ -75,8 +75,8 @@ C、C++、Go、Java、Kotlin、PHP、Ruby、Rust 和 Swift 连续运行时还会
 
 | 语言 | 下载文件 | 浏览器运行环境 |
 | --- | --- | --- |
-| [C](https://infinitexyy.github.io/playcode/c/) | `main.c` | Clang 和 LLD，目标平台为 WASI |
-| [C++](https://infinitexyy.github.io/playcode/cpp/) | `main.cpp` | Clang 和 LLD，目标平台为 WASI |
+| [C](https://infinitexyy.github.io/playcode/c/) | `main.c` | FTLC（GNU C23，目标平台为 WASI） |
+| [C++](https://infinitexyy.github.io/playcode/cpp/) | `main.cpp` | FTLC（C++23，目标平台为 WASI） |
 | [C#](https://infinitexyy.github.io/playcode/csharp/) | `main.cs` | 运行在 .NET WebAssembly 上的 Roslyn |
 | [Go](https://infinitexyy.github.io/playcode/go/) | `main.go` | Yaegi |
 | [Java](https://infinitexyy.github.io/playcode/java/) | `main.java` | javac 和 TeaVM |
@@ -100,6 +100,7 @@ C、C++、Go、Java、Kotlin、PHP、Ruby、Rust 和 Swift 连续运行时还会
 
 - 每次运行限时 **120 秒**，包含加载时间。输出上限为 **100,000 个字符**。
 - 终端仅用于显示输出。需要输入数据时，请把测试数据写进代码里。可用的库和系统接口取决于相应的浏览器运行环境。
+- C 和 C++ 共用一份内置标准库的 [FTLC WebAssembly 构建](https://github.com/ai-ecoverse/homescoop/tree/main/packages/wasi-ftlc)。FTLC 的 [WASI 目标平台](https://github.com/rysana-os/ftlc/blob/master/docs/targets/wasm.md)仍处于实验阶段，不支持进程、线程和套接字。
 - 部分工具链需要下载数十 MB 的文件。Python 导入第三方库时，可能从 Pyodide 的 CDN 下载额外的包。程序在浏览器本地执行，无需编译服务器。
 - 自动化测试使用 Chromium，建议用较新版本体验。
 

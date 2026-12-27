@@ -21,7 +21,7 @@ const cors: Connect.NextHandleFunction = (_, res, next) => {
 export default defineConfig({
   base,
   define: {
-    __RUNTIME_HASHES__: JSON.stringify(hashesFor('go', 'java', 'ruby', 'sandrun', 'lua', 'python', 'php')),
+    __RUNTIME_HASHES__: JSON.stringify(hashesFor('ftlc', 'go', 'java', 'ruby', 'sandrun', 'lua', 'python', 'php')),
     __CSHARP_HASHES__: JSON.stringify(hashesFor('csharp')),
   },
   resolve: { alias: { '@': resolve(import.meta.dirname, 'src') } },
@@ -52,7 +52,7 @@ export default defineConfig({
     viteStaticCopy({ targets: [...runtimeAssets, { src: previewImage, dest: '.' }] }),
   ],
   // Discover worker-only packages before the first run to avoid a dev-server reload mid-program.
-  optimizeDeps: { include: ['@php-wasm/universal', 'wasmoon'] },
+  optimizeDeps: { include: ['@bjorn3/browser_wasi_shim', '@php-wasm/universal', 'wasmoon'] },
   build: {
     assetsInlineLimit: 0,
     reportCompressedSize: false,

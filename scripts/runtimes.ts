@@ -77,8 +77,7 @@ function sandrun(source: string, file: string) {
 }
 
 export const runtimeAssets = [
-  copy('node_modules/@live-codes/clang-wasm/assets', '{bin/*,runtime-manifest.v1.json}', 'clang'),
-  copy('node_modules/@live-codes/clang-wasm/dist', 'clang-wasm.global.js', 'clang'),
+  copy('node_modules/@ai-ecoverse/wasi-ftlc/bin', 'ftlc.wasm', 'ftlc'),
   copy(
     'node_modules/@live-codes/kotlin-wasm/assets',
     'js/{*.json,*.gz,*.gz.*,libraries/*,kotlin-compiler-image.js}',
@@ -113,7 +112,7 @@ export const runtimeAssets = [
     src: 'src/runtime/compiler-worker.js',
     dest: 'runtimes',
     rename: { stripBase: true as const },
-    transform: (source: string) => cacheWorker(source, './', ['clang', 'kotlin']),
+    transform: (source: string) => cacheWorker(source, './', ['kotlin']),
   },
   copy('node_modules/@live-codes/rust-wasm/dist', 'worker.iife.js', 'rust'),
   copy('node_modules/@live-codes/wasm-rustc', '{bin,lib}/**/*', 'rust'),
@@ -128,9 +127,11 @@ export const runtimeAssets = [
   copy('node_modules/pyodide', '{*.mjs,*.wasm,pyodide-lock.json,python_stdlib.zip}', 'python'),
   copy('node_modules/@php-wasm/web-8-5', '{jspi,asyncify}/{php_8_5.js,*/php_8_5.wasm}', 'php'),
   copy('node_modules/wasmoon/dist', 'glue.wasm', 'lua'),
+  copy('node_modules', '@ai-ecoverse/wasi-ftlc/{LICENSE,THIRD-PARTY-NOTICES.md}', 'licenses'),
+  copy('node_modules', '@bjorn3/browser_wasi_shim/LICENSE-MIT', 'licenses'),
   copy(
     'node_modules',
-    '@live-codes/{clang,blazor,kotlin,swift}-wasm/{LICENSE,NOTICE,THIRD-PARTY-NOTICES.md,licenses/*}',
+    '@live-codes/{blazor,kotlin,swift}-wasm/{LICENSE,NOTICE,THIRD-PARTY-NOTICES.md,licenses/*}',
     'licenses',
   ),
   copy('node_modules', '@browserrun/{go,java,sandrun}/{LICENSE,NOTICE.md,THIRD_PARTY_NOTICES.md}', 'licenses'),

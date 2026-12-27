@@ -1,14 +1,17 @@
 import { reusableWorker } from './client'
 import { assets } from './types'
 
-// These toolchains expose a classic worker API via importScripts.
-export function compiler(name: string, options: object, dialect?: string) {
-  const config = { ...options, baseUrl: assets(name + '/') }
-  return reusableWorker(() => new Worker(assets('compiler-worker.js')), {
-    script: assets(`${name}/${name}-wasm.global.js`),
-    library: name + 'Wasm',
-    args: dialect ? [dialect, config] : [config],
+export function ftlc(language: 'c' | 'cpp') {
+  return reusableWorker(() => new Worker(new URL('./ftlc-worker.ts', import.meta.url), { type: 'module' }), {
+    language,
   })
 }
 
-export const clang = (language: 'c' | 'cpp') => compiler('clang', {}, language)
+// Kotlin exposes a classic worker API via importScripts.
+export function compiler(name: string, options: object) {
+  return reusableWorker(() => new Worker(assets('compiler-worker.js')), {
+    script: assets(`${name}/${name}-wasm.global.js`),
+    library: name + 'Wasm',
+    args: [{ ...options, baseUrl: assets(name + '/') }],
+  })
+}

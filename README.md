@@ -75,8 +75,8 @@ C, C++, Go, Java, Kotlin, PHP, Ruby, Rust and Swift also reuse the toolchain in 
 
 | Language | Download | Browser runtime |
 | --- | --- | --- |
-| [C](https://infinitexyy.github.io/playcode/c/) | `main.c` | Clang and LLD targeting WASI |
-| [C++](https://infinitexyy.github.io/playcode/cpp/) | `main.cpp` | Clang and LLD targeting WASI |
+| [C](https://infinitexyy.github.io/playcode/c/) | `main.c` | FTLC targeting WASI (GNU C23) |
+| [C++](https://infinitexyy.github.io/playcode/cpp/) | `main.cpp` | FTLC targeting WASI (C++23) |
 | [C#](https://infinitexyy.github.io/playcode/csharp/) | `main.cs` | Roslyn on .NET WebAssembly |
 | [Go](https://infinitexyy.github.io/playcode/go/) | `main.go` | Yaegi |
 | [Java](https://infinitexyy.github.io/playcode/java/) | `main.java` | javac and TeaVM |
@@ -100,6 +100,7 @@ The build generates static HTML with a unique title, description, canonical URL,
 
 - Each run has a **120-second** time limit, including loading, and a **100,000-character** output limit.
 - The terminal is output-only. Put sample inputs in your code. Library and system API support depends on the browser runtime.
+- C and C++ share one [WebAssembly build of FTLC](https://github.com/ai-ecoverse/homescoop/tree/main/packages/wasi-ftlc) with built-in standard libraries. FTLC's [experimental WASI target](https://github.com/rysana-os/ftlc/blob/master/docs/targets/wasm.md) does not support processes, threads or sockets.
 - Some toolchains download tens of megabytes. Python imports can fetch additional packages from the Pyodide CDN. The playground runs code locally without a compilation server.
 - The automated tests use Chromium. Use a current version for the tested experience.
 

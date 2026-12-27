@@ -10,5 +10,5 @@ export default {
     printf: 'printf("${1:%d}\\n", ${2:value});',
     include: '#include <${1:stdio.h}>',
   },
-  loadRunner: async () => (await import('../../runtime/compiler')).clang('c'),
+  loadRunner: async () => (await import('../../runtime/compiler')).ftlc('c'),
 } satisfies LanguageSupport

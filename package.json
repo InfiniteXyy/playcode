@@ -16,13 +16,14 @@
     "publish:gh": "pnpm build --base /playcode/ && gh-pages --nojekyll -d dist"
   },
   "dependencies": {
+    "@ai-ecoverse/wasi-ftlc": "0.4.23-1",
+    "@bjorn3/browser_wasi_shim": "0.4.2",
     "@browserrun/go": "0.1.0",
     "@browserrun/java": "0.1.0",
     "@browserrun/sandrun": "0.4.0",
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/jetbrains-mono": "5.3.1",
     "@live-codes/blazor-wasm": "0.1.1",
-    "@live-codes/clang-wasm": "0.3.0",
     "@live-codes/kotlin-wasm": "0.4.1",
     "@live-codes/rust-wasm": "0.3.0",
     "@live-codes/swift-wasm": "0.1.0",
