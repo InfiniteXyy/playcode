@@ -16,13 +16,14 @@ import type { CodeEditor } from './editor'
 
 type Props = {
   editor?: CodeEditor
+  live: boolean
   filename: string
   example: string
   onReset: () => void
   busy: boolean
 }
 
-export default function EditorActions({ editor, filename, example, onReset, busy }: Props) {
+export default function EditorActions({ editor, live, filename, example, onReset, busy }: Props) {
   function download() {
     if (!editor) return
     const url = URL.createObjectURL(new Blob([editor.getValue()], { type: 'text/plain;charset=utf-8' }))
@@ -61,7 +62,9 @@ export default function EditorActions({ editor, filename, example, onReset, busy
           <AlertDialogHeader>
             <AlertDialogTitle>Reset {filename}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This replaces your current code with the original example and clears the terminal.
+              {live
+                ? 'This replaces the code for everyone in the room with the original example and clears your terminal.'
+                : 'This replaces your current code with the original example and clears the terminal.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

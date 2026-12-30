@@ -38,12 +38,22 @@ print(f"\nWeekly total  {sum(rides.values())} km")
 | 选择语言 | 打开左上角的语言菜单，输入名称或标识符搜索，例如 `cpp`、`js`、`ts`。可以点击、触屏选择，也可以用方向键和回车键确认。 |
 | 编辑代码 | Monaco 提供语法高亮、输入建议、代码片段、查找和撤销。底栏显示光标行列，空间充足时还会显示缩进和编码。 |
 | 保存草稿 | 每种语言的草稿自动、独立地保存在当前浏览器中。首页会恢复上次使用的语言。清除网站数据前，请先下载重要代码。 |
-| 分享编辑器 | 切换语言后复制地址栏中的链接。对方打开后会看到自己的本地草稿或初始示例，链接中不包含你的代码。浏览器的前进和后退可切换到访问过的语言页。 |
+| 分享代码 | 点击编辑器工具栏的 **Share**，选择 **Create room** 联机编辑，或用 **Copy snapshot link** 发送当前代码的独立副本。普通语言页的网址仍然只打开对方的草稿或示例。 |
 | 复制、下载与重置 | 编辑器工具栏可以复制源码，或按当前语言的扩展名下载文件。点击 **Reset code** 并确认后，会恢复该语言的示例并清空终端。撤销可找回重置前的代码。 |
 | 运行与停止 | **Run** 会启动一次新的运行。点击 **Stop** 可停止程序并保留已有输出。切换语言会停止当前程序并清空输出。 |
 | 查看结果 | 终端显示文本、ANSI 颜色、报错和运行状态。面板较宽时还会显示耗时。可以复制输出、清空终端，或修改代码后重新运行。 |
 | 调整布局 | 桌面端可左右分栏或上下排列，窄屏自动上下排列。拖动分隔条调整比例，也可以单独放大任一面板。编辑器放大时运行代码，终端会自动重新显示。 |
 | 个性化设置 | 切换深色或浅色主题。点击齿轮可调整 12 至 24 像素的字号，开关自动换行和行号。浏览器会记住这些设置和分栏布局。 |
+
+### 联机编辑与代码快照
+
+- **一起写代码**。选择 **Share → Create room → Copy**，把完整链接发给同伴。对方打开链接就能加入，双方可以看到彼此的编辑、光标和选区。撤销只影响自己的修改。新成员加入时，至少要有一位已收到代码的成员在线。所有人离开后，邀请链接本身无法恢复代码。
+- **只发当前版本**。选择 **Share → Copy snapshot link**。即使你关闭页面，对方仍能打开、编辑和运行这份副本，双方后续的修改互不影响。在房间里也可以生成快照。快照最多包含 256 KiB 的 UTF-8 源码，完整链接最长 16,384 个字符。聊天工具可能截断长链接，较大的文件可以直接下载后分享。
+- **保留修改**。共享页面不会自动覆盖本地草稿。点击 **Share → Leave room** 或 **Close snapshot**，选择 **Keep my draft** 返回原稿，或选择 **Replace draft** 把当前代码保存为该语言的草稿。刷新快照会恢复链接中的版本。运行和终端输出仅在本机发生，打开链接不会自动运行代码。
+
+房间链接包含加入凭据，快照链接包含压缩后的可读源码。只把链接发给可信的人，分享前先移除密钥等敏感内容。浏览器请求网页时不会发送 [`#` 后的片段](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment)，但浏览器历史和聊天记录可能保留完整链接。
+
+房间使用 [Yjs](https://docs.yjs.dev/api/document-updates) 合并并发编辑，通过 [y-monaco](https://github.com/yjs/y-monaco) 绑定编辑器。[Trystero](https://trystero.dev/docs/signaling-strategies/) 借助公共 Nostr 节点交换信令，并使用 STUN 辅助建立 WebRTC 直连。代码和光标通过浏览器之间的数据通道同步，无需自建服务器。请用 HTTPS 或 localhost 打开网页。直连可能让对方获知你的 [IP 地址](https://www.rfc-editor.org/rfc/rfc8828.html)。公共节点的可用性没有保证，项目也未配置 [TURN 中继](https://webrtc.org/getting-started/turn-server)。若防火墙或 NAT 阻止直连，可换个网络或改发快照。
 
 ### 代码补全
 
@@ -130,6 +140,7 @@ pnpm serve
 - [界面组件](src/components/)使用 React、[shadcn/ui](https://ui.shadcn.com/docs/installation/vite) 和 [Tailwind CSS](https://tailwindcss.com/docs/installation/using-vite)。[通用组件](src/components/ui/)可复用。主题配色分别位于[全局样式](src/style.css)、[编辑器主题](src/module/editor-theme.ts)和[终端组件](src/components/terminal.tsx)。
 - [语言模块](src/languages/)包含语言列表、按需加载入口、示例和补全配置。Monaco 自带独立的 JavaScript 和 TypeScript 语言服务。
 - [运行时适配器](src/runtime/)负责在 Worker 或浏览器沙箱里执行代码。[静态资源配置](scripts/runtimes.ts)维护开发和构建时所需的工具链文件。
+- [分享链接](src/module/share-links.ts)负责房间凭据和快照编解码。[房间模块](src/module/room.ts)仅在创建或加入房间时加载。[协作测试](tests/sharing.spec.ts)在本地模拟信令节点，用独立的 Chromium 会话建立真实 WebRTC 连接。
 - [浏览器测试](tests/)覆盖全部 14 种语言的示例、懒加载、补全、草稿恢复、停止运行、报错重试、键盘操作、移动端布局、静态页面和浏览器历史记录。
 
 ### 添加语言

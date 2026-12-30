@@ -5,6 +5,7 @@ import Loader from '~icons/lucide/loader-circle'
 import Header from './components/header'
 import type { CodeEditor } from './components/editor'
 import EditorActions from './components/editor-actions'
+import { Share, SharedFilePlaceholder } from './components/share'
 import { ExpandButton } from './components/tool-button'
 import Output from './components/output'
 import StatusBar from './components/status-bar'
@@ -15,13 +16,18 @@ import { getLanguage, type Language, type LanguageSupport } from './languages'
 import { useRunner } from './module/runner'
 import { useExecution } from './module/execution'
 import { usePreferences } from './module/preferences'
+import { useSharedPage } from './module/navigation'
+import { useSharedFile } from './module/shared-file'
+import type { SharedPage } from './module/share-links'
 
 const Editor = lazy(() => import('./components/editor'))
 const narrowScreen = matchMedia('(max-width: 799px)')
 
 export function App() {
-  const language = useRunner((state) => getLanguage(state.language))
+  const page = useSharedPage()
+  const language = useRunner((state) => getLanguage(page?.language ?? state.language))
   const dark = usePreferences((state) => state.dark)
+  const fileKey = page && 'token' in page ? page.token : page?.kind
 
   useLayoutEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
@@ -29,12 +35,13 @@ export function App() {
 
   return (
     <TooltipProvider delayDuration={400}>
-      <Workspace key={language.id} language={language} />
+      <Workspace key={language.id + '/' + (fileKey ?? '')} language={language} page={page} />
     </TooltipProvider>
   )
 }
 
-function Workspace({ language }: { language: Language }) {
+function Workspace({ language, page }: { language: Language; page: SharedPage | null }) {
+  const { file, peers, issue } = useSharedFile(page)
   const [support, setSupport] = useState<LanguageSupport>()
   const [editor, setEditor] = useState<CodeEditor>()
   const [error, setError] = useState('')
@@ -46,12 +53,15 @@ function Workspace({ language }: { language: Language }) {
     id: vertical ? 'playcode-stacked' : 'playcode-columns',
     onlySaveAfterUserInteractions: true,
   })
-  const execution = useExecution(language.id, support)
+  const execution = useExecution(support)
   const { start } = execution
-  const run = useCallback(() => {
-    setExpanded((panel) => (panel === 'editor' ? null : panel))
-    start()
-  }, [start])
+  const run = useCallback(
+    (code: string) => {
+      setExpanded((panel) => (panel === 'editor' ? null : panel))
+      start(code)
+    },
+    [start],
+  )
 
   useEffect(() => {
     const update = () => setNarrow(narrowScreen.matches)
@@ -69,7 +79,7 @@ function Workspace({ language }: { language: Language }) {
       // Monaco owns the binding while editing. Keep the shortcut available from the toolbar too.
       if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !editor.hasTextFocus()) {
         event.preventDefault()
-        run()
+        run(editor.getValue())
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -88,7 +98,13 @@ function Workspace({ language }: { language: Language }) {
 
   return (
     <>
-      <Header language={language} ready={!!editor} busy={execution.busy} onRun={run} onStop={execution.stop} />
+      <Header
+        language={language}
+        ready={!!editor}
+        busy={execution.busy}
+        onRun={() => editor && run(editor.getValue())}
+        onStop={execution.stop}
+      />
       <main className="min-h-0 flex-1 px-2.5 sm:px-4">
         <ResizablePanelGroup
           orientation={vertical ? 'vertical' : 'horizontal'}
@@ -104,13 +120,15 @@ function Workspace({ language }: { language: Language }) {
             hidden={expanded === 'terminal'}
           >
             <section className="editor panel bg-editor" aria-label="Editor">
-              <div className="panel-header">
+              <div className="panel-header @container">
                 <h2 className="panel-title">
                   <FileCode aria-hidden />
                   <span className="truncate">{filename}</span>
                 </h2>
+                <Share language={language} editor={editor} page={page} peers={peers} issue={issue} />
                 <EditorActions
                   editor={editor}
+                  live={page?.kind === 'room'}
                   filename={filename}
                   example={language.example}
                   busy={execution.busy}
@@ -132,9 +150,15 @@ function Workspace({ language }: { language: Language }) {
                     Reload
                   </Button>
                 </div>
+              ) : page && !file ? (
+                <SharedFilePlaceholder page={page} issue={issue} />
               ) : (
                 <Suspense fallback={loading}>
-                  {support ? <Editor language={language} support={support} onRun={run} onReady={setEditor} /> : loading}
+                  {support ? (
+                    <Editor language={language} support={support} shared={file} onRun={run} onReady={setEditor} />
+                  ) : (
+                    loading
+                  )}
                 </Suspense>
               )}
             </section>
@@ -149,7 +173,7 @@ function Workspace({ language }: { language: Language }) {
           </ResizablePanel>
         </ResizablePanelGroup>
       </main>
-      <StatusBar editor={editor} error={error} />
+      <StatusBar editor={editor} error={error} page={page} peers={peers} issue={issue} />
     </>
   )
 }

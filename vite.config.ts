@@ -24,7 +24,13 @@ export default defineConfig({
     __RUNTIME_HASHES__: JSON.stringify(hashesFor('ftlc', 'go', 'java', 'ruby', 'sandrun', 'lua', 'python', 'php')),
     __CSHARP_HASHES__: JSON.stringify(hashesFor('csharp')),
   },
-  resolve: { alias: { '@': resolve(import.meta.dirname, 'src') } },
+  resolve: {
+    alias: {
+      '@': resolve(import.meta.dirname, 'src'),
+      // y-monaco still imports the pre-0.58 editor API path.
+      'monaco-editor/esm/vs/editor/editor.api.js': 'monaco-editor/editor',
+    },
+  },
   plugins: [
     react(),
     tailwindcss(),

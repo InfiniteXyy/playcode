@@ -38,12 +38,22 @@ print(f"\nWeekly total  {sum(rides.values())} km")
 | Choose a language | Open the language menu and search by name or identifier. Try `cpp`, `js` or `ts`. Use arrow keys and Enter, or tap an option. |
 | Write code | Monaco highlights syntax, shows suggestions as you type and supports search, undo and snippets. The status bar shows the cursor position, indentation and encoding when space allows. |
 | Keep a draft | Each language has a separate draft that saves automatically in this browser. The homepage restores the last language. Download important files before clearing site data. |
-| Share an editor | Copy the address after switching languages. The link opens that editor with the recipient’s own draft or the starter example. Your source stays out of the URL. Back and Forward revisit previous languages. |
+| Share code | Open **Share** in the editor toolbar. Choose **Create room** to edit together or **Copy snapshot link** to send an independent copy. A plain language URL still opens the recipient’s own draft or the starter example. |
 | Export or reset | Copy your source or download it with its language extension. **Reset code** asks for confirmation, restores the starter example and clears the terminal. Undo can recover the code. |
 | Run and stop | **Run** starts a fresh execution. **Stop** ends it and keeps output already received. Switching languages stops the current run and clears its output. |
 | Inspect output | The terminal displays text, ANSI colors, errors and run status. Wider panes also show elapsed time. Copy the output, clear it or edit the code and run again. |
 | Arrange the workspace | Choose side-by-side or stacked panes. Drag the divider to resize them, or maximize either pane. Small screens stack automatically. Running from a maximized editor reveals the terminal. |
 | Customize the editor | Switch between dark and light themes. Open the gear menu to adjust the font from 12 to 24 px, word wrap and line numbers. The browser remembers these settings and your layout. |
+
+### Live rooms and code snapshots
+
+- **Edit together.** Choose **Share → Create room → Copy** and send the full link. Opening it joins the room. Participants see each other’s edits, cursors and selections. Undo affects your own edits. Keep at least one tab with the file open so new participants can join. Once everyone leaves, the invitation alone cannot recover the code.
+- **Send one version.** Choose **Share → Copy snapshot link**, including from a live room. The recipient can open, edit and run the copy even after you close your tab. Later changes stay separate. Snapshots support up to 256 KiB of UTF-8 source and 16,384 characters in the complete URL. Messaging apps may truncate long links. Download the file to share larger programs.
+- **Keep your changes.** Shared editors leave your drafts untouched. Use **Share → Leave room** or **Close snapshot**, then **Keep my draft** to return to the original or **Replace draft** to save the current file. Reloading a snapshot restores the linked version. Opening a link never runs code automatically. Each participant runs the program locally and has their own terminal.
+
+Room links contain the credentials to join and edit. Snapshot links contain compressed, readable code. Share links only with people you trust and remove secrets first. Browsers omit the [URL fragment](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment) from page requests, but browser history and messaging apps can retain the full link.
+
+[Yjs](https://docs.yjs.dev/api/document-updates) merges concurrent changes and [y-monaco](https://github.com/yjs/y-monaco) binds them to the editor. [Trystero](https://trystero.dev/docs/signaling-strategies/) uses public Nostr relays for signaling and STUN for WebRTC discovery. Code and cursors travel over peer data channels. Static hosting on HTTPS or localhost is sufficient. Direct connections can reveal [IP addresses](https://www.rfc-editor.org/rfc/rfc8828.html) to peers. Public relay availability varies and PlayCode has no [TURN relay](https://webrtc.org/getting-started/turn-server) configured. If a firewall or NAT blocks a connection, try a different network or share a snapshot.
 
 ### Code suggestions
 
@@ -130,6 +140,7 @@ The build type-checks with TypeScript 7 and writes the site to `dist/`. Playwrig
 - [UI](src/components/) uses React, [shadcn/ui](https://ui.shadcn.com/docs/installation/vite) and [Tailwind CSS](https://tailwindcss.com/docs/installation/using-vite). Shared components are in [ui](src/components/ui/). Theme colors live in [style.css](src/style.css), [Monaco themes](src/module/editor-theme.ts) and the [terminal](src/components/terminal.tsx).
 - [Language modules](src/languages/) define the catalog, lazy imports, examples and completions. Monaco bundles its own JavaScript and TypeScript language service.
 - [Runtime adapters](src/runtime/) handle execution in workers or browser sandboxes. The [asset configuration](scripts/runtimes.ts) maps toolchain files for development and static builds.
+- [Share links](src/module/share-links.ts) handle invitations and snapshot encoding. The [room module](src/module/room.ts) only loads when creating or joining a room. The [sharing tests](tests/sharing.spec.ts) simulate signaling locally and establish real WebRTC connections between isolated Chromium sessions.
 - [Tests](tests/) cover all 14 examples, lazy loading, completion, drafts, cancellation, error recovery, keyboard controls, mobile layouts, static pages and browser history.
 
 ### Add a language

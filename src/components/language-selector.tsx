@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { catalog, type Language } from '@/languages'
-import { languageHref, selectLanguage } from '@/module/navigation'
+import { languageHref, selectLanguage, useSharedPage } from '@/module/navigation'
 import { cn } from '@/lib/utils'
 
 function searchLanguages(query: string) {
@@ -38,6 +38,7 @@ function Label({ language }: { language: Language }) {
 }
 
 export default function LanguageSelector({ current }: { current: Language }) {
+  const shared = useSharedPage()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
 
@@ -55,6 +56,8 @@ export default function LanguageSelector({ current }: { current: Language }) {
           size="lg"
           className="choice w-33 gap-2 bg-card px-2.5 text-[13px] shadow-xs max-[360px]:w-30 max-[360px]:gap-1.5 max-[360px]:px-1.5 sm:w-35 sm:px-3 sm:text-sm min-[900px]:w-38 min-[900px]:gap-2.5"
           aria-label={`Language, ${current.name}`}
+          disabled={!!shared}
+          title={shared ? 'Return to your draft to change languages' : undefined}
         >
           <Label language={current} />
           <ChevronDown className="ml-auto text-muted-foreground" aria-hidden />

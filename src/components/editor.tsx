@@ -11,6 +11,7 @@ import { useRunner } from '../module/runner'
 import { completions } from '../module/completions'
 import { editorOptions } from '../module/editor-theme'
 import { usePreferences } from '../module/preferences'
+import type { SharedFile } from '../module/shared-file'
 
 const environment: monaco.Environment = {
   async getWorker(_, label) {
@@ -25,14 +26,21 @@ Object.assign(globalThis, { MonacoEnvironment: environment })
 
 export type CodeEditor = monaco.editor.IStandaloneCodeEditor
 
-type Props = { language: Language; support: LanguageSupport; onRun: () => void; onReady: (editor: CodeEditor) => void }
+type Props = {
+  language: Language
+  support: LanguageSupport
+  shared?: SharedFile
+  onRun: (code: string) => void
+  onReady: (editor: CodeEditor) => void
+}
 
-export default function Editor({ language, support, onRun, onReady }: Props) {
+export default function Editor({ language, support, shared, onRun, onReady }: Props) {
   const container = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const { id } = language
-    const initial = useRunner.getState().codeMap[id] ?? language.example
+    const initial = shared?.code ?? useRunner.getState().codeMap[id] ?? language.example
     const model = monaco.editor.createModel(initial, id, monaco.Uri.file(`/${id}/main.${support.extension}`))
+    if (shared?.bind) model.setEOL(monaco.editor.EndOfLineSequence.LF)
     const editor = monaco.editor.create(container.current!, {
       model,
       automaticLayout: true,
@@ -57,19 +65,22 @@ export default function Editor({ language, support, onRun, onReady }: Props) {
       snippetSuggestions: 'top',
       suggest: { showSnippets: true, preview: true },
     })
-    const change = model.onDidChangeContent(() => useRunner.getState().setCode(id, model.getValue()))
+    const change = shared
+      ? undefined
+      : model.onDidChangeContent(() => useRunner.getState().setCode(id, model.getValue()))
+    shared?.bind?.(editor)
     const provider = completions(model, support)
-    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, onRun)
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => onRun(editor.getValue()))
     const unsubscribe = usePreferences.subscribe((settings) => editor.updateOptions(editorOptions(settings)))
     document.fonts.ready.then(() => monaco.editor.remeasureFonts())
     onReady(editor)
     return () => {
       unsubscribe()
-      change.dispose()
+      change?.dispose()
       provider.dispose()
       editor.dispose()
       model.dispose()
     }
-  }, [language, support, onRun, onReady])
+  }, [language, support, shared, onRun, onReady])
   return <div className="source min-h-0 flex-1 overflow-hidden" ref={container} />
 }

@@ -3,6 +3,7 @@ import Keyboard from '~icons/lucide/keyboard'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
 import { useRunner } from '@/module/runner'
+import type { SharedPage } from '@/module/share-links'
 import { modifier } from '@/module/preferences'
 import { GitHubLink } from './header'
 import type { CodeEditor } from './editor'
@@ -48,7 +49,25 @@ function Shortcuts() {
   )
 }
 
-export default function StatusBar({ editor, error }: { editor?: CodeEditor; error: string }) {
+type Props = {
+  editor?: CodeEditor
+  error: string
+  page: SharedPage | null
+  peers: number
+  issue: string
+}
+
+function statusLabel({ editor, error, page, peers, issue }: Props, saved: boolean) {
+  if (error || (issue && !editor)) return 'Unavailable'
+  if (issue) return 'Sync issue'
+  if (!editor) return 'Loading'
+  if (page?.kind === 'room') return peers ? `${peers + 1} online` : 'Waiting for others'
+  if (page?.kind === 'snapshot') return 'Snapshot'
+  return saved ? 'Saved locally' : 'Ready'
+}
+
+export default function StatusBar(props: Props) {
+  const { editor, error, page, issue } = props
   const [cursor, setCursor] = useState({ lineNumber: 1, column: 1 })
   const saved = useRunner((state) => state.codeMap[state.language] !== undefined)
   useEffect(() => {
@@ -58,12 +77,13 @@ export default function StatusBar({ editor, error }: { editor?: CodeEditor; erro
   }, [editor])
   const options = editor?.getModel()?.getOptions()
   return (
-    <footer className="flex h-10 shrink-0 items-center gap-3 pr-2 pl-4 text-xs font-medium text-muted-foreground sm:gap-5 sm:pr-3 sm:pl-6">
-      <span className="mr-auto flex items-center gap-2">
+    <footer className="flex h-10 shrink-0 items-center gap-3 pr-2 pl-4 text-xs font-medium text-muted-foreground max-[360px]:gap-2 sm:gap-5 sm:pr-3 sm:pl-6">
+      <span className="mr-auto flex min-w-0 items-center gap-2" role="status" title={issue || undefined}>
         <span
-          className={`size-1.5 rounded-full ${error ? 'bg-destructive' : editor ? 'bg-primary' : 'bg-muted-foreground'}`}
+          className={`size-1.5 shrink-0 rounded-full ${error || issue ? 'bg-destructive' : editor ? 'bg-primary' : 'bg-muted-foreground'}`}
         />
-        {error ? 'Unavailable' : !editor ? 'Loading' : saved ? 'Saved locally' : 'Ready'}
+        <span className="truncate">{statusLabel(props, saved)}</span>
+        {page && editor && <span className="hidden md:inline">· {issue || 'Local draft unchanged'}</span>}
       </span>
       {options && (
         <>
