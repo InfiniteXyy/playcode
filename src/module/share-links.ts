@@ -8,8 +8,8 @@ export type SharedPage =
 const maxLinkLength = 16_384
 const maxSourceBytes = 256 * 1024
 
-export const roomsAvailable = window.isSecureContext && !!window.RTCPeerConnection
-export const roomRequirements = 'Live rooms need HTTPS or localhost and a browser with WebRTC.'
+export const roomsAvailable = window.isSecureContext && !!window.crypto?.subtle && !!window.WebSocket
+export const roomRequirements = 'Live rooms need HTTPS or localhost, WebSocket and Web Crypto.'
 
 function urlFor(language: LanguageId, fragment: string) {
   const url = new URL(import.meta.env.BASE_URL + languagePath(language), location.origin)
@@ -22,7 +22,7 @@ export function roomUrl(language: LanguageId, token: string) {
 }
 
 export function newRoomUrl(language: LanguageId) {
-  // Separate the discovery name from the password used by Trystero.
+  // Only the public room ID is used for discovery. The second value stays in the invitation.
   const random = () =>
     Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
   return roomUrl(language, random() + '.' + random())

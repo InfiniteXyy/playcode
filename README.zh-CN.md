@@ -53,7 +53,11 @@ print(f"\nWeekly total  {sum(rides.values())} km")
 
 房间链接包含加入凭据，快照链接包含压缩后的可读源码。只把链接发给可信的人，分享前先移除密钥等敏感内容。浏览器请求网页时不会发送 [`#` 后的片段](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment)，但浏览器历史和聊天记录可能保留完整链接。
 
-房间使用 [Yjs](https://docs.yjs.dev/api/document-updates) 合并并发编辑，通过 [y-monaco](https://github.com/yjs/y-monaco) 绑定编辑器。[Trystero](https://trystero.dev/docs/signaling-strategies/) 借助公共 Nostr 节点交换信令，并使用 STUN 辅助建立 WebRTC 直连。代码和光标通过浏览器之间的数据通道同步，无需自建服务器。请用 HTTPS 或 localhost 打开网页。直连可能让对方获知你的 [IP 地址](https://www.rfc-editor.org/rfc/rfc8828.html)。公共节点的可用性没有保证，项目也未配置 [TURN 中继](https://webrtc.org/getting-started/turn-server)。若防火墙或 NAT 阻止直连，可换个网络或改发快照。
+**切换网络**。换 Wi-Fi 或手机热点时，保持房间标签页打开。断网期间可以继续编辑，重新连上同伴后会自动核对并合并双方的修改。也可以点 **Share → Reconnect** 手动重连，编辑器和撤销历史都会保留。若双方一直无法重连，可先下载文件或发送快照。
+
+房间使用 [Yjs](https://docs.yjs.dev/api/document-updates) 合并修改，通过 [y-monaco](https://github.com/yjs/y-monaco) 绑定编辑器。[Trystero](https://trystero.dev/docs/signaling-strategies/) 借助公共 Nostr 节点交换信令，通过 STUN 辅助建立 WebRTC 直连。直连可能让同伴获知你的 [IP 地址](https://www.rfc-editor.org/rfc/rfc8828.html)。房间还会通过 [MQTT.js](https://github.com/mqttjs/MQTT.js) 使用加密 WebSocket（WSS）发现同伴、同步和补齐修改。实时编辑优先走 WebRTC，无法直连时可单独使用 WSS。静态站点只需 HTTPS 或 localhost，无需自建服务器。
+
+默认公共中继为 [EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker)（端口 8084）和 [TBMQ](https://tbmq.io/live-demo/)（端口 443）。浏览器从邀请链接中的密钥派生加密密钥，用 AES-GCM 加密代码和光标数据后再发给中继。中继可以看到连接信息、房间主题、消息大小和时间。PlayCode 使用临时会话，发布消息时关闭保留选项。公共服务可能限流或中断，请勿分享敏感代码。如需换用 [Eclipse Mosquitto](https://mosquitto.org/) 等服务，构建前把 `VITE_ROOM_BROKERS` 设为一个或多个用英文逗号分隔的 MQTT 地址，例如 `wss://relay.example.org/mqtt`。构建配置对外可见，请勿写入私密凭据。
 
 ### 代码补全
 
@@ -140,7 +144,7 @@ pnpm serve
 - [界面组件](src/components/)使用 React、[shadcn/ui](https://ui.shadcn.com/docs/installation/vite) 和 [Tailwind CSS](https://tailwindcss.com/docs/installation/using-vite)。[通用组件](src/components/ui/)可复用。主题配色分别位于[全局样式](src/style.css)、[编辑器主题](src/module/editor-theme.ts)和[终端组件](src/components/terminal.tsx)。
 - [语言模块](src/languages/)包含语言列表、按需加载入口、示例和补全配置。Monaco 自带独立的 JavaScript 和 TypeScript 语言服务。
 - [运行时适配器](src/runtime/)负责在 Worker 或浏览器沙箱里执行代码。[静态资源配置](scripts/runtimes.ts)维护开发和构建时所需的工具链文件。
-- [分享链接](src/module/share-links.ts)负责房间凭据和快照编解码。[房间模块](src/module/room.ts)仅在创建或加入房间时加载。[协作测试](tests/sharing.spec.ts)在本地模拟信令节点，用独立的 Chromium 会话建立真实 WebRTC 连接。
+- [分享链接](src/module/share-links.ts)负责房间凭据和快照编解码。[房间模块](src/module/room.ts)仅在创建或加入房间时加载。[协作测试](tests/sharing.spec.ts)在本地模拟信令节点和 MQTT 中继，用独立的 Chromium 会话建立真实 WebRTC 连接并测试网络中断与恢复。
 - [浏览器测试](tests/)覆盖全部 14 种语言的示例、懒加载、补全、草稿恢复、停止运行、报错重试、键盘操作、移动端布局、静态页面和浏览器历史记录。
 
 ### 添加语言

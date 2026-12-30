@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { CodeEditor } from '../components/editor'
 import { readSnapshot, roomRequirements, roomsAvailable, type SharedPage } from './share-links'
 
@@ -7,15 +7,29 @@ export type SharedFile = {
   bind?: (editor: CodeEditor) => void
 }
 
+export type Connection = {
+  peers: number
+  network: 'Connecting…' | 'Reconnecting…' | 'Offline' | 'WebRTC' | 'WebSocket' | 'WebRTC + WebSocket'
+}
+
 export function useSharedFile(page: SharedPage | null) {
   const [file, setFile] = useState<SharedFile>()
-  const [peers, setPeers] = useState(0)
+  const [connection, setConnection] = useState<Connection>({ peers: 0, network: 'Connecting…' })
   const [issue, setIssue] = useState('')
+  const room = useRef<ReturnType<typeof import('./room').join> | undefined>(undefined)
+  const [attempt, setAttempt] = useState(0)
+
+  function reconnect() {
+    if (room.current) room.current.reconnect()
+    else {
+      setIssue('')
+      setAttempt((value) => value + 1)
+    }
+  }
 
   useEffect(() => {
     if (!page) return
     let closed = false
-    let disconnect: (() => void) | undefined
     async function open() {
       if (page?.kind === 'snapshot') {
         const code = await readSnapshot(page.token)
@@ -26,7 +40,7 @@ export function useSharedFile(page: SharedPage | null) {
           return
         }
         const { join } = await import('./room')
-        if (!closed) disconnect = join(page, setFile, setPeers, setIssue)
+        if (!closed) room.current = join(page, setFile, setConnection, setIssue)
       } else {
         setIssue('This link is invalid. Ask for a new link.')
       }
@@ -42,9 +56,10 @@ export function useSharedFile(page: SharedPage | null) {
     })
     return () => {
       closed = true
-      disconnect?.()
+      room.current?.close()
+      room.current = undefined
     }
-  }, [page])
+  }, [page, attempt])
 
-  return { file, peers, issue }
+  return { file, connection, issue, reconnect }
 }

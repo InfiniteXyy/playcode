@@ -5,6 +5,7 @@ import Link from '~icons/lucide/link'
 import Loader from '~icons/lucide/loader-circle'
 import LogOut from '~icons/lucide/log-out'
 import Plus from '~icons/lucide/plus'
+import Refresh from '~icons/lucide/refresh-cw'
 import ShareIcon from '~icons/lucide/share-2'
 import Snapshot from '~icons/lucide/file-code-2'
 import Users from '~icons/lucide/users-round'
@@ -23,6 +24,7 @@ import {
 import type { Language } from '@/languages'
 import { cn } from '@/lib/utils'
 import { closeShare, createRoom } from '@/module/navigation'
+import type { Connection } from '@/module/shared-file'
 import { roomRequirements, roomsAvailable, roomUrl, snapshotUrl, type SharedPage } from '@/module/share-links'
 import type { CodeEditor } from './editor'
 
@@ -30,7 +32,8 @@ type Props = {
   language: Language
   editor?: CodeEditor
   page: SharedPage | null
-  peers: number
+  connection: Connection
+  reconnect: () => void
   issue: string
 }
 
@@ -109,7 +112,7 @@ function ShareLink({ link }: { link: string | (() => Promise<string | null>) }) 
   )
 }
 
-export function Share({ language, editor, page, peers, issue }: Props) {
+export function Share({ language, editor, page, connection: { peers, network }, issue, reconnect }: Props) {
   const room = page?.kind === 'room' ? page : null
   const [open, setOpen] = useState(room?.seed !== undefined)
   const [leaving, setLeaving] = useState(false)
@@ -159,11 +162,24 @@ export function Share({ language, editor, page, peers, issue }: Props) {
             </h2>
             <p className="text-[13px] leading-5 text-muted-foreground">
               {roomsAvailable
-                ? 'Anyone with the link can edit this file. Keep this tab open so others can join.'
+                ? 'Anyone with the link can edit. Keep this tab open. Edits sync via WebRTC or encrypted WebSocket relays.'
                 : roomRequirements}
             </p>
             {room ? (
-              <ShareLink link={roomUrl(language.id, room.token)} />
+              <>
+                <ShareLink link={roomUrl(language.id, room.token)} />
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span role="status">{network}</span>
+                  <Button variant="ghost" size="sm" className="-mr-2 text-xs" onClick={reconnect}>
+                    <Refresh /> Reconnect
+                  </Button>
+                </div>
+                {(network === 'Offline' || network === 'Reconnecting…') && (
+                  <p className="text-xs text-muted-foreground">
+                    Keep editing in this tab. Changes sync when you reconnect.
+                  </p>
+                )}
+              </>
             ) : (
               <Button disabled={!roomsAvailable} onClick={() => editor && createRoom(language.id, editor.getValue())}>
                 <Plus /> Create room
@@ -225,7 +241,15 @@ export function Share({ language, editor, page, peers, issue }: Props) {
   )
 }
 
-export function SharedFilePlaceholder({ page, issue }: { page: SharedPage; issue: string }) {
+export function SharedFilePlaceholder({
+  page,
+  issue,
+  reconnect,
+}: {
+  page: SharedPage
+  issue: string
+  reconnect: () => void
+}) {
   const live = page.kind === 'room'
   const waiting = live && page.seed === undefined
   const [slow, setSlow] = useState(false)
@@ -244,7 +268,7 @@ export function SharedFilePlaceholder({ page, issue }: { page: SharedPage; issue
       {waiting && (
         <p className="text-[13px] leading-5 text-muted-foreground">
           {slow || issue
-            ? 'Check that a collaborator has this room open. Try another network or ask them for a snapshot link.'
+            ? 'Reconnecting automatically. Check that a collaborator still has this room open or ask for a snapshot link.'
             : 'Someone with the file must be online. Your local draft stays private.'}
         </p>
       )}
@@ -252,7 +276,7 @@ export function SharedFilePlaceholder({ page, issue }: { page: SharedPage; issue
         <Button variant="outline" onClick={() => closeShare(page.language)}>
           Back to draft
         </Button>
-        {live && roomsAvailable && (slow || issue) && <Button onClick={() => location.reload()}>Retry</Button>}
+        {live && roomsAvailable && (slow || issue) && <Button onClick={reconnect}>Retry</Button>}
       </div>
     </div>
   )

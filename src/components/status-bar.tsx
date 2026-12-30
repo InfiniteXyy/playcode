@@ -4,6 +4,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Button } from '@/components/ui/button'
 import { useRunner } from '@/module/runner'
 import type { SharedPage } from '@/module/share-links'
+import type { Connection } from '@/module/shared-file'
 import { modifier } from '@/module/preferences'
 import { GitHubLink } from './header'
 import type { CodeEditor } from './editor'
@@ -53,13 +54,14 @@ type Props = {
   editor?: CodeEditor
   error: string
   page: SharedPage | null
-  peers: number
+  connection: Connection
   issue: string
 }
 
-function statusLabel({ editor, error, page, peers, issue }: Props, saved: boolean) {
+function statusLabel({ editor, error, page, connection: { peers, network }, issue }: Props, saved: boolean) {
   if (error || (issue && !editor)) return 'Unavailable'
   if (issue) return 'Sync issue'
+  if (page?.kind === 'room' && (network === 'Offline' || network === 'Reconnecting…')) return network
   if (!editor) return 'Loading'
   if (page?.kind === 'room') return peers ? `${peers + 1} online` : 'Waiting for others'
   if (page?.kind === 'snapshot') return 'Snapshot'
@@ -67,7 +69,9 @@ function statusLabel({ editor, error, page, peers, issue }: Props, saved: boolea
 }
 
 export default function StatusBar(props: Props) {
-  const { editor, error, page, issue } = props
+  const { editor, error, page, issue, connection } = props
+  const live = page?.kind === 'room'
+  const interrupted = live && (connection.network === 'Offline' || connection.network === 'Reconnecting…')
   const [cursor, setCursor] = useState({ lineNumber: 1, column: 1 })
   const saved = useRunner((state) => state.codeMap[state.language] !== undefined)
   useEffect(() => {
@@ -78,12 +82,26 @@ export default function StatusBar(props: Props) {
   const options = editor?.getModel()?.getOptions()
   return (
     <footer className="flex h-10 shrink-0 items-center gap-3 pr-2 pl-4 text-xs font-medium text-muted-foreground max-[360px]:gap-2 sm:gap-5 sm:pr-3 sm:pl-6">
-      <span className="mr-auto flex min-w-0 items-center gap-2" role="status" title={issue || undefined}>
+      <span
+        className="mr-auto flex min-w-0 items-center gap-2"
+        role="status"
+        title={issue || (live ? connection.network : undefined)}
+      >
         <span
-          className={`size-1.5 shrink-0 rounded-full ${error || issue ? 'bg-destructive' : editor ? 'bg-primary' : 'bg-muted-foreground'}`}
+          className={`size-1.5 shrink-0 rounded-full ${error || issue ? 'bg-destructive' : interrupted ? 'bg-amber-500' : editor ? 'bg-primary' : 'bg-muted-foreground'}`}
         />
         <span className="truncate">{statusLabel(props, saved)}</span>
-        {page && editor && <span className="hidden md:inline">· {issue || 'Local draft unchanged'}</span>}
+        {page && editor && (
+          <span className="hidden md:inline">
+            ·{' '}
+            {issue ||
+              (interrupted
+                ? 'Changes pending'
+                : live && connection.peers
+                  ? connection.network
+                  : 'Local draft unchanged')}
+          </span>
+        )}
       </span>
       {options && (
         <>

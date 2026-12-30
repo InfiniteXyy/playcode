@@ -1,34 +1,136 @@
-import { joinRoom } from 'trystero'
+import { connectDirect } from './room-direct'
+import { maxUpdateBytes, packet, roomKey, type Kind } from './room-packets'
+import { brokers, createRelay, type Relay } from './room-relay'
 import * as Y from 'yjs'
 import { MonacoBinding } from 'y-monaco'
 import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness'
 import { base64Url, decodeBase64Url, type RoomLink } from './share-links'
-import type { SharedFile } from './shared-file'
+import type { Connection, SharedFile } from './shared-file'
 
 export function join(
   { language, token, seed }: RoomLink,
   onFile: (file: SharedFile) => void,
-  onPeers: (count: number) => void,
+  onStatus: (status: Connection) => void,
   onIssue: (message: string) => void,
 ) {
   const [id, password] = token.split('.')
-  const room = joinRoom(
-    { appId: 'InfiniteXyy/playcode/v1', password, identity: 'none', maxReceiveBytes: 8 * 1024 * 1024 },
-    language + '/' + id,
-  )
-  const updates = room.makeAction<Uint8Array>('code')
-  const presence = room.makeAction<Uint8Array>('cursor')
-  const clients = new Map<string, number | undefined>()
+  const name = language + '/' + id
+  const topic = 'playcode/v1/' + name
+  const relays: Relay[] = []
+  let direct: ReturnType<typeof connectDirect> | undefined
   const doc = new Y.Doc()
   const source = doc.getText('code')
   const meta = doc.getMap('file')
   const awareness = new Awareness(doc)
+  let history: Y.UndoManager | undefined
   const cacheKey = 'playcode-room:' + language + ':' + token
   let ready = false
   let closed = false
 
-  function sendFailed() {
-    if (!closed) onIssue('Sync interrupted. Check your connection or share a snapshot.')
+  let online = false
+  let retrying = false
+  let digest: Promise<Uint8Array> | undefined
+  const pending = new Map<Relay, Uint8Array[]>()
+  let flushTimer: number | undefined
+
+  // A Yjs snapshot includes deletions as well as insert clocks. Comparing a small digest
+  // detects missed updates without retransmitting the document on idle heartbeats.
+  function fingerprint() {
+    if (!digest) {
+      const state = new Uint8Array(Y.encodeSnapshot(Y.snapshot(doc)))
+      digest = crypto.subtle.digest('SHA-256', state).then((value) => new Uint8Array(value))
+    }
+    return digest
+  }
+
+  // Select the first working path to each editor. A second broker only carries edits for
+  // participants who cannot reach the first one, or when that connection drops.
+  function routes(origin?: unknown) {
+    const reached = new Set(direct?.peers.values())
+    const received = relays.find((relay) => relay === origin)
+    received?.peers.forEach((_, id) => reached.add(id))
+    return relays.filter((relay) => {
+      let needed = false
+      for (const id of relay.peers.keys()) {
+        if (!reached.has(id)) needed = true
+        reached.add(id)
+      }
+      return needed
+    })
+  }
+
+  function refresh() {
+    if (closed) return
+    const ids = new Set(direct?.peers.values())
+    for (const relay of relays) relay.peers.forEach((_, id) => ids.add(id))
+    const stale = [...awareness.getStates().keys()].filter((id) => id !== doc.clientID && !ids.has(id))
+    if (stale.length) removeAwarenessStates(awareness, stale, 'disconnect')
+    const viaRTC = !!direct?.peers.size
+    const viaWS = routes().length > 0
+    const brokerReady = relays.some((relay) => relay.connected)
+    const connected = viaRTC || brokerReady || direct?.canDiscover()
+    if (connected) online = true
+    const transport = viaRTC ? (viaWS ? 'WebRTC + WebSocket' : 'WebRTC') : brokerReady ? 'WebSocket' : 'WebRTC'
+    const network = !navigator.onLine
+      ? 'Offline'
+      : connected
+        ? transport
+        : online || retrying
+          ? 'Reconnecting…'
+          : 'Connecting…'
+    // Ignore the short interval between RTC join and the first message identifying that client.
+    ids.delete(undefined)
+    const peers = Math.max(ids.size, direct?.peers.size ?? 0)
+    onStatus({ peers, network })
+  }
+
+  function sync(relay: Relay) {
+    relay.send(packet.hello, Y.encodeStateVector(doc))
+  }
+
+  function syncAll() {
+    if (!closed) for (const relay of relays) if (relay.connected) sync(relay)
+  }
+
+  function sendCursor(relay: Relay, to?: number) {
+    relay.send(packet.cursor, encodeAwarenessUpdate(awareness, [doc.clientID]), to)
+  }
+
+  function sendUpdate(relay: Relay, update: Uint8Array, to?: number) {
+    if (update.length > maxUpdateBytes) {
+      onIssue('This update exceeds 8 MiB. Download the file to keep your changes.')
+      return
+    }
+    relay.send(packet.update, update, to)
+  }
+
+  function receive(relay: Relay, from: number, kind: Kind, body: Uint8Array) {
+    if (closed) return
+    if (kind === packet.update) {
+      Y.applyUpdate(doc, body, relay)
+    } else if (kind === packet.cursor && body.length <= 4096) {
+      applyAwarenessUpdate(awareness, body, relay)
+    } else if (kind === packet.ping) {
+      // A missing join or mismatched document digest warrants a two-way repair.
+      relay.send(packet.hello, Y.encodeStateVector(doc), from)
+    } else if (kind === packet.hello || kind === packet.reply) {
+      if (kind === packet.hello) relay.send(packet.reply, Y.encodeStateVector(doc), from)
+      if (ready) {
+        // Exchange both directions, including delete-only changes with identical state vectors.
+        const missing = Y.encodeStateAsUpdate(doc, body)
+        if (missing.length > 2) sendUpdate(relay, missing, from)
+      }
+      sendCursor(relay, from)
+    }
+  }
+
+  function flush() {
+    window.clearTimeout(flushTimer)
+    flushTimer = undefined
+    for (const [relay, changes] of pending) {
+      sendUpdate(relay, changes.length === 1 ? changes[0] : Y.mergeUpdates(changes))
+    }
+    pending.clear()
   }
 
   // The marker distinguishes an intentionally empty file from a peer still waiting for its first update.
@@ -40,21 +142,27 @@ export function join(
         bind(editor) {
           const model = editor.getModel()!
           const binding = new MonacoBinding(source, model, new Set([editor]), awareness)
-          const history = new Y.UndoManager(source, { trackedOrigins: new Set([binding]) })
+          const undoManager = new Y.UndoManager(source, { trackedOrigins: new Set([binding]) })
+          history = undoManager
           // Both Monaco's keybindings and its context menu dispatch to the active model.
           // Offset-based undo would overwrite concurrent changes made by another editor.
           Object.assign(model, {
-            undo: () => history.undo(),
-            redo: () => history.redo(),
-            canUndo: () => history.canUndo(),
-            canRedo: () => history.canRedo(),
+            undo: () => undoManager.undo(),
+            redo: () => undoManager.redo(),
+            canUndo: () => undoManager.canUndo(),
+            canRedo: () => undoManager.canRedo(),
           })
         },
       })
     }
-    // A partially connected mesh can still converge. Yjs emits only newly integrated changes.
-    const target = [...clients.keys()].filter((peer) => peer !== origin)
-    if (target.length) updates.send(update, { target }).catch(sendFailed)
+    digest = undefined
+    direct?.sendUpdate(update, origin)
+    // Mobile keyboards can produce a separate transaction per character during one paste.
+    for (const relay of routes(origin)) {
+      if (!pending.has(relay)) pending.set(relay, [])
+      pending.get(relay)!.push(update)
+      flushTimer ??= window.setTimeout(flush, 110)
+    }
   })
 
   if (seed !== undefined) {
@@ -74,6 +182,7 @@ export function join(
 
   function saveForReload() {
     if (!ready) return
+    flush()
     try {
       sessionStorage.setItem(cacheKey, base64Url(Y.encodeStateAsUpdate(doc)))
     } catch {
@@ -82,57 +191,90 @@ export function join(
   }
   window.addEventListener('pagehide', saveForReload)
 
-  const sendPresence = (target?: string) =>
-    presence.send(encodeAwarenessUpdate(awareness, [doc.clientID]), { target }).catch(sendFailed)
-  awareness.on('update', ({ added, updated }: { added: number[]; updated: number[] }, origin: string) => {
-    if (closed) return
-    if (origin === 'local' && clients.size) sendPresence()
-    else if (clients.has(origin)) clients.set(origin, added[0] ?? updated[0])
+  // Keep the same document, editor and undo history while transports are replaced.
+  awareness.setLocalState({})
+  let cursorTimer: number | undefined
+  awareness.on('update', (_changes: unknown, origin: unknown) => {
+    if (closed || origin !== 'local') return
+    direct?.sendCursor()
+    if (cursorTimer !== undefined || !routes().length) return
+    cursorTimer = window.setTimeout(() => {
+      cursorTimer = undefined
+      for (const relay of routes()) sendCursor(relay)
+    }, 180)
   })
 
-  updates.onMessage((data, { peerId }) => {
-    if (closed || !(data instanceof Uint8Array)) return
+  function startDirect() {
+    if (!window.RTCPeerConnection || !navigator.onLine || direct) return
     try {
-      Y.applyUpdate(doc, data, peerId)
+      direct = connectDirect(name, password, doc, awareness, refresh, syncAll)
     } catch {
-      sendFailed()
+      // Some browsers expose WebRTC but disable peer connections. WSS works independently.
     }
-  })
-  presence.onReceive(({ byteLength }) => byteLength <= 4096)
-  presence.onMessage((data, { peerId }) => {
-    if (closed || !(data instanceof Uint8Array)) return
-    try {
-      applyAwarenessUpdate(awareness, data, peerId)
-    } catch {
-      // A malformed cursor must not interrupt editing.
-    }
-  })
-  room.onPeerJoin(({ peerId }) => {
-    clients.set(peerId, undefined)
-    onPeers(clients.size)
-    onIssue('')
-    if (ready) updates.send(Y.encodeStateAsUpdate(doc), { target: peerId }).catch(sendFailed)
-    sendPresence(peerId)
-  })
-  room.onPeerLeave(({ peerId }) => {
-    const client = clients.get(peerId)
-    clients.delete(peerId)
-    if (client !== undefined) removeAwarenessStates(awareness, [client], 'disconnect')
-    onPeers(clients.size)
-  })
-  room.onError(({ code }) => {
-    if (code === 'peer-connect-failed') {
-      onIssue('Direct connection failed. Try a different network or a snapshot.')
-    } else if (code === 'relay-failed' && !clients.size) {
-      onIssue('Cannot reach the signaling relays. Retrying…')
-    }
-  })
-  room.ready.catch(sendFailed)
+  }
 
-  return () => {
+  function reconnect() {
+    // Keep offline edits in their own undo group even on a very quick network change.
+    history?.stopCapturing()
+    direct?.close()
+    direct = undefined
+    awareness.setLocalState(awareness.getLocalState())
+    startDirect()
+    for (const relay of relays) relay.reconnect()
+    refresh()
+  }
+
+  function resume() {
+    if (document.hidden) return saveForReload()
+    if (!navigator.onLine) return
+    for (const relay of relays) relay.probe()
+    syncAll()
+  }
+
+  const connection = (navigator as Navigator & { connection?: EventTarget }).connection
+  connection?.addEventListener('change', resume)
+  window.addEventListener('online', reconnect)
+  window.addEventListener('offline', reconnect)
+  window.addEventListener('pageshow', resume)
+  document.addEventListener('visibilitychange', resume)
+  const retryTimer = window.setTimeout(() => {
+    retrying = true
+    refresh()
+  }, 15000)
+  startDirect()
+  refresh()
+  roomKey(topic, password)
+    .then((key) => {
+      if (closed) return
+      for (const url of brokers) {
+        relays.push(
+          createRelay(url, topic, key, doc.clientID, {
+            opened: sync,
+            changed: refresh,
+            lost: syncAll,
+            fingerprint,
+            receive,
+          }),
+        )
+      }
+    })
+    .catch(() => {
+      if (!closed && !direct) onIssue('Could not start encrypted sharing in this browser.')
+    })
+
+  function close() {
+    flush()
     closed = true
+    window.clearTimeout(cursorTimer)
+    window.clearTimeout(retryTimer)
+    connection?.removeEventListener('change', resume)
+    window.removeEventListener('online', reconnect)
+    window.removeEventListener('offline', reconnect)
+    window.removeEventListener('pageshow', resume)
+    document.removeEventListener('visibilitychange', resume)
     window.removeEventListener('pagehide', saveForReload)
-    void room.leave().catch(sendFailed)
+    direct?.close()
+    for (const relay of relays) relay.close()
     doc.destroy()
     try {
       sessionStorage.removeItem(cacheKey)
@@ -140,4 +282,5 @@ export function join(
       // Storage may be disabled.
     }
   }
+  return { reconnect, close }
 }

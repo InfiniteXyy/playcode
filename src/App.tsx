@@ -41,7 +41,7 @@ export function App() {
 }
 
 function Workspace({ language, page }: { language: Language; page: SharedPage | null }) {
-  const { file, peers, issue } = useSharedFile(page)
+  const { file, connection, issue, reconnect } = useSharedFile(page)
   const [support, setSupport] = useState<LanguageSupport>()
   const [editor, setEditor] = useState<CodeEditor>()
   const [error, setError] = useState('')
@@ -125,7 +125,14 @@ function Workspace({ language, page }: { language: Language; page: SharedPage | 
                   <FileCode aria-hidden />
                   <span className="truncate">{filename}</span>
                 </h2>
-                <Share language={language} editor={editor} page={page} peers={peers} issue={issue} />
+                <Share
+                  language={language}
+                  editor={editor}
+                  page={page}
+                  connection={connection}
+                  issue={issue}
+                  reconnect={reconnect}
+                />
                 <EditorActions
                   editor={editor}
                   live={page?.kind === 'room'}
@@ -151,7 +158,7 @@ function Workspace({ language, page }: { language: Language; page: SharedPage | 
                   </Button>
                 </div>
               ) : page && !file ? (
-                <SharedFilePlaceholder page={page} issue={issue} />
+                <SharedFilePlaceholder page={page} issue={issue} reconnect={reconnect} />
               ) : (
                 <Suspense fallback={loading}>
                   {support ? (
@@ -173,7 +180,7 @@ function Workspace({ language, page }: { language: Language; page: SharedPage | 
           </ResizablePanel>
         </ResizablePanelGroup>
       </main>
-      <StatusBar editor={editor} error={error} page={page} peers={peers} issue={issue} />
+      <StatusBar editor={editor} error={error} page={page} connection={connection} issue={issue} />
     </>
   )
 }

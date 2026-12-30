@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { deflateSync } from 'node:zlib'
 import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
+import mqtt from 'mqtt-packet'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const source = (page: Page) => page.locator('.source .view-lines')
@@ -42,13 +43,17 @@ async function startRoom(page: Page) {
   return link
 }
 
-// Route only the Nostr discovery messages locally. The isolated browsers still negotiate
-// real RTCPeerConnections and send all Yjs updates over their own RTCDataChannels.
+// Block the data relays and route only Nostr discovery locally. The browsers must negotiate
+// real RTCPeerConnections and send all Yjs updates over their RTCDataChannels.
 function signaling() {
   const subscriptions = new Map<WebSocketRoute, { id: string; topics: string[] }>()
   const frames: string[] = []
   async function connect(page: Page) {
     await page.routeWebSocket(/^wss:/, (socket) => {
+      if (new URL(socket.url()).pathname === '/mqtt') {
+        void socket.close()
+        return
+      }
       socket.onClose(() => {
         subscriptions.delete(socket)
       })
@@ -72,6 +77,87 @@ function signaling() {
     })
   }
   return { connect, frames }
+}
+
+// The app runs the real MQTT client. Replay only the broker's routing and acknowledgements,
+// keeping CI independent of public infrastructure, permissions and NAT.
+function mockBrokers() {
+  const connections = new Map<WebSocketRoute, { tab: Page; topic?: string }>()
+  const frames: Buffer[] = []
+  const published: Buffer[] = []
+  const muted = new Set<Page>()
+  const blocked = new Set<string>()
+  const drop = new Set<Page>()
+  let dropped = 0
+  let attempts = 0
+
+  function broadcast(url: string, topic: string, payload: string | Buffer, qos: 0 | 1 = 0, messageId?: number) {
+    for (const [peer, subscription] of connections) {
+      if (peer.url() !== url || subscription.topic !== topic || muted.has(subscription.tab)) continue
+      peer.send(mqtt.generate({ cmd: 'publish', topic, payload, qos, messageId, dup: false, retain: false }))
+    }
+  }
+
+  async function connect(tab: Page, direct = false) {
+    if (!direct) await tab.addInitScript(() => Object.defineProperty(window, 'RTCPeerConnection', { value: undefined }))
+    await tab.routeWebSocket(/^wss:\/\/[^/]+\/mqtt$/, (ws) => {
+      attempts++
+      if (blocked.has(ws.url())) {
+        void ws.close()
+        return
+      }
+      const state: { tab: Page; topic?: string } = { tab }
+      connections.set(ws, state)
+      const parser = mqtt.parser()
+      let will: mqtt.IConnectPacket['will']
+      ws.onClose(() => {
+        connections.delete(ws)
+        if (will) broadcast(ws.url(), will.topic, will.payload)
+      })
+      parser.on('packet', (packet) => {
+        if (muted.has(tab)) return
+        if (packet.cmd === 'connect') {
+          expect(packet.clean).toBe(true)
+          will = packet.will
+          ws.send(mqtt.generate({ cmd: 'connack', returnCode: 0, sessionPresent: false }))
+        } else if (packet.cmd === 'subscribe') {
+          state.topic = packet.subscriptions[0].topic
+          ws.send(mqtt.generate({ cmd: 'suback', granted: [1], messageId: packet.messageId }))
+        } else if (packet.cmd === 'pingreq') {
+          ws.send(mqtt.generate({ cmd: 'pingresp' }))
+        } else if (packet.cmd === 'publish') {
+          expect(packet.retain).toBe(false)
+          published.push(Buffer.from(packet.payload))
+          if (packet.qos === 1) ws.send(mqtt.generate({ cmd: 'puback', messageId: packet.messageId }))
+          if (drop.has(tab) && packet.qos) {
+            // The sender sees a successful echo. Only the remote participant misses this edit.
+            ws.send(mqtt.generate(packet))
+            dropped++
+          } else {
+            broadcast(ws.url(), packet.topic, packet.payload, packet.qos === 1 ? 1 : 0, packet.messageId)
+          }
+        }
+      })
+      ws.onMessage((data) => {
+        const frame = Buffer.from(data)
+        frames.push(frame)
+        parser.parse(frame)
+      })
+    })
+  }
+
+  return {
+    connect,
+    connections,
+    frames,
+    published,
+    muted,
+    blocked,
+    drop,
+    broadcast,
+    attempts: () => attempts,
+    dropped: () => dropped,
+  }
 }
 
 test('snapshots carry Unicode and the language, keep both drafts private and never auto-run', async ({
@@ -161,7 +247,7 @@ test('snapshots work without WebRTC and oversized files do not yield truncated l
   await page.addInitScript(() => Object.defineProperty(window, 'RTCPeerConnection', { value: undefined }))
   await page.goto('./python/')
   await button(page, 'Share').click()
-  await expect(button(page, 'Create room')).toBeDisabled()
+  await expect(button(page, 'Create room')).toBeEnabled()
   const snapshot = await copyLink(page, 'Copy snapshot link')
   await page.goto(snapshot)
   await expect(source(page)).toContainText('Hello, Python!')
@@ -190,6 +276,201 @@ test('leaving a shared file preserves drafts edited in other tabs', async ({ pag
   await expect(source(shared)).toHaveText('print(2)')
   await page.reload()
   await expect(source(page)).toHaveText('// new in the other tab')
+})
+
+test('WebSocket rooms merge both sides of a mobile network switch and preserve local undo', async ({
+  page,
+  browser,
+}) => {
+  const guest = await browser.newPage({ viewport: { width: 393, height: 851 }, isMobile: true, hasTouch: true })
+  const broker = mockBrokers()
+  const errors: string[] = []
+  for (const tab of [page, guest]) {
+    await broker.connect(tab)
+    tab.on('pageerror', (error) => errors.push(error.message))
+  }
+  await page.goto('./javascript/')
+  const seed = 'console.log("private-room-code-27851")'
+  await edit(page, seed)
+  const link = await startRoom(page)
+  await guest.goto(link)
+  await expect(source(guest)).toHaveText(seed)
+  // A simulated mobile keyboard can emit dozens of changes in one paste.
+  const code = 'console.log("mobile-paste-完整")'
+  await edit(guest, code)
+  await expect(source(page)).toHaveText(code)
+  await expect(page.locator('footer')).toContainText('WebSocket')
+  await expect(guest.locator('footer')).toContainText('2 online')
+  await guest.keyboard.press('ControlOrMeta+a')
+  await expect(page.locator('.source .yRemoteSelection').first()).toBeVisible()
+
+  await guest.context().setOffline(true)
+  await expect(guest.locator('footer')).toContainText('Offline')
+  await guest.keyboard.press('End')
+  await guest.keyboard.insertText('/*B*/')
+  await page.locator('.source .view-line').first().click()
+  await page.keyboard.press('Home')
+  await page.keyboard.insertText('/*A*/')
+  await expect(source(page)).toHaveText('/*A*/' + code)
+  await expect(source(guest)).toHaveText(code + '/*B*/')
+  await guest.context().setOffline(false)
+  for (const tab of [guest, page]) {
+    await expect(source(tab)).toHaveText('/*A*/' + code + '/*B*/')
+    await expect(tab.locator('footer')).toContainText('2 online')
+    await expect(tab).toHaveURL(link)
+  }
+  await guest.keyboard.press('ControlOrMeta+z')
+  await expect(source(page)).toHaveText('/*A*/' + code)
+  await button(guest, 'Share').click()
+  await button(guest, 'Reconnect').click()
+  await guest.keyboard.press('Escape')
+  await expect(guest.locator('footer')).toContainText('2 online')
+  await expect(source(guest)).toHaveText('/*A*/' + code)
+  await edit(guest, '// after reconnect')
+  await expect(source(page)).toHaveText('// after reconnect')
+  const wire = Buffer.concat(broker.frames)
+  expect(wire.includes('private-room-code-27851')).toBe(false)
+  expect(wire.includes(new URL(link).hash.split('.')[1])).toBe(false)
+  expect(broker.published.length).toBeGreaterThan(0)
+  for (const payload of broker.published) {
+    expect(Buffer.from(payload.toString(), 'base64url').includes('private-room-code-27851')).toBe(false)
+  }
+  await button(guest, 'Share').click()
+  await button(guest, 'Leave room').click()
+  await button(guest, 'Keep my draft').click()
+  await expect(page.locator('footer')).toContainText('Waiting for others')
+  await expect.poll(() => broker.connections.size).toBe(2)
+  expect(errors).toEqual([])
+  await guest.close()
+})
+
+test('WebSocket repairs a dropped deletion and a half-open socket with no browser offline event', async ({
+  page,
+  browser,
+}) => {
+  const guest = await browser.newPage()
+  const broker = mockBrokers()
+  for (const tab of [page, guest]) await broker.connect(tab)
+  await page.goto('./javascript/')
+  await edit(page, '// abc')
+  const link = await startRoom(page)
+  await guest.goto(link)
+  await expect(source(guest)).toHaveText('// abc')
+  await guest.locator('.source .view-line').first().click()
+  await guest.keyboard.press('End')
+  broker.drop.add(guest)
+  await guest.keyboard.press('Backspace')
+  await expect(source(guest)).toHaveText('// ab')
+  await expect.poll(broker.dropped).toBeGreaterThan(0)
+  await expect(source(page)).toHaveText('// abc')
+  broker.drop.clear()
+  await expect(source(page)).toHaveText('// ab', { timeout: 15000 })
+
+  const attempts = broker.attempts()
+  broker.muted.add(guest)
+  await edit(page, '// missed while changing networks')
+  await expect(source(guest)).toHaveText('// ab')
+  await expect.poll(() => broker.attempts(), { timeout: 19000 }).toBeGreaterThan(attempts)
+  broker.muted.clear()
+  await expect(source(guest)).toHaveText('// missed while changing networks', { timeout: 23000 })
+  await expect(guest.locator('footer')).toContainText('2 online')
+  await guest.close()
+})
+
+test('losing one broker mid-edit uses the remaining connection and leaves one copy of the file', async ({
+  page,
+  browser,
+}) => {
+  const guest = await browser.newPage()
+  const broker = mockBrokers()
+  for (const tab of [page, guest]) await broker.connect(tab)
+  await page.goto('./javascript/')
+  await edit(page, '// initial')
+  const link = await startRoom(page)
+  await guest.goto(link)
+  await expect(source(guest)).toHaveText('// initial')
+  await expect.poll(() => [...broker.connections.values()].filter((s) => s.topic).length).toBe(4)
+  const primary = 'wss://broker.emqx.io:8084/mqtt'
+  broker.blocked.add(primary)
+  broker.drop.add(guest)
+  await edit(guest, '// cut off while typing')
+  await expect.poll(broker.dropped).toBeGreaterThan(0)
+  broker.drop.clear()
+  for (const [ws] of broker.connections) {
+    if (ws.url() === primary) {
+      broker.connections.delete(ws)
+      await ws.close()
+    }
+  }
+  await expect(source(page)).toHaveText('// cut off while typing')
+  await expect(page.locator('footer')).toContainText('2 online')
+  await edit(page, '// still connected')
+  await expect(source(guest)).toHaveText('// still connected')
+  await guest.close()
+})
+
+test('a second WebSocket broker can serve a large file and ignores unrelated or corrupted packets', async ({
+  page,
+  browser,
+}) => {
+  const guest = await browser.newPage()
+  const stranger = await browser.newPage()
+  const broker = mockBrokers()
+  for (const tab of [page, guest, stranger]) await broker.connect(tab)
+  broker.blocked.add('wss://broker.emqx.io:8084/mqtt')
+  const code = Array.from({ length: 4000 }, (_, i) => 'print("🌍 line ' + i + '")').join('\n')
+  await seedPythonDraft(page, code)
+  await page.goto('./python/')
+  const link = await startRoom(page)
+  await guest.goto(link)
+  await expect(source(guest)).toContainText('line 0')
+  const downloaded = guest.waitForEvent('download')
+  await button(guest, 'Download code').click()
+  expect(await readFile(await (await downloaded).path(), 'utf8')).toBe(code)
+  expect(broker.published.filter((frame) => frame.length > 30000).length).toBeGreaterThan(1)
+  await stranger.goto(link.slice(0, -32) + randomBytes(16).toString('hex'))
+  await expect.poll(() => [...broker.connections.values()].filter((s) => s.tab === stranger && s.topic).length).toBe(1)
+  const [ws, subscription] = [...broker.connections].find(([, v]) => v.tab === guest)!
+  broker.broadcast(ws.url(), subscription.topic!, 'bogus')
+  broker.broadcast(ws.url(), subscription.topic!, randomBytes(96).toString('base64url'))
+  await edit(guest, '# after invalid data')
+  await expect(source(page)).toHaveText('# after invalid data')
+  await expect(page.locator('footer')).toContainText('2 online')
+  await expect(stranger.getByText('Waiting for room code…')).toBeVisible()
+  await expect(source(stranger)).toHaveCount(0)
+  await guest.close()
+  await stranger.close()
+})
+
+test('a direct room falls back to WebSocket without counting the same peer twice', async ({ page, browser }) => {
+  const guest = await browser.newPage()
+  const rtc = signaling()
+  const broker = mockBrokers()
+  for (const tab of [page, guest]) {
+    await rtc.connect(tab)
+    await broker.connect(tab, true)
+  }
+  await page.goto('./javascript/')
+  await edit(page, '// hybrid')
+  const link = await startRoom(page)
+  await guest.goto(link)
+  await expect(source(guest)).toHaveText('// hybrid')
+  await expect(page.locator('footer')).toContainText('WebRTC', { timeout: 15000 })
+  await expect(page.locator('footer')).toContainText('2 online')
+  await expect.poll(() => broker.connections.size).toBe(4)
+  await guest.context().setOffline(true)
+  await expect(guest.locator('footer')).toContainText('Offline')
+  await guest.evaluate(() => Object.defineProperty(window, 'RTCPeerConnection', { value: undefined }))
+  await edit(page, '// direct path lost')
+  await guest.context().setOffline(false)
+  await expect(source(guest)).toHaveText('// direct path lost')
+  for (const tab of [page, guest]) {
+    await expect(tab.locator('footer')).toContainText('WebSocket', { timeout: 20000 })
+    await expect(tab.locator('footer')).toContainText('2 online')
+  }
+  await edit(guest, '// using WebSocket')
+  await expect(source(page)).toHaveText('// using WebSocket')
+  await guest.close()
 })
 
 test('three peers receive the full multiline file and can undo a shared reset', async ({ page, browser }) => {
