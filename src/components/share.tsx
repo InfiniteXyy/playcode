@@ -32,6 +32,7 @@ type Props = {
   language: Language
   editor?: CodeEditor
   page: SharedPage | null
+  defaultOpen: boolean
   connection: Connection
   reconnect: () => void
   issue: string
@@ -112,9 +113,17 @@ function ShareLink({ link }: { link: string | (() => Promise<string | null>) }) 
   )
 }
 
-export function Share({ language, editor, page, connection: { peers, network }, issue, reconnect }: Props) {
+export function Share({
+  language,
+  editor,
+  page,
+  defaultOpen,
+  connection: { peers, network },
+  issue,
+  reconnect,
+}: Props) {
   const room = page?.kind === 'room' ? page : null
-  const [open, setOpen] = useState(room?.seed !== undefined)
+  const [open, setOpen] = useState(defaultOpen)
   const [leaving, setLeaving] = useState(false)
   const exitLabel = room ? 'Leave room' : 'Close snapshot'
   return (
@@ -167,7 +176,7 @@ export function Share({ language, editor, page, connection: { peers, network }, 
             </p>
             {room ? (
               <>
-                <ShareLink link={roomUrl(language.id, room.token)} />
+                <ShareLink link={roomUrl(room.language, room.token)} />
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span role="status">{network}</span>
                   <Button variant="ghost" size="sm" className="-mr-2 text-xs" onClick={reconnect}>

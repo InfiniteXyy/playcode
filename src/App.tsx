@@ -16,7 +16,7 @@ import { getLanguage, type Language, type LanguageSupport } from './languages'
 import { useRunner } from './module/runner'
 import { useExecution } from './module/execution'
 import { usePreferences } from './module/preferences'
-import { useSharedPage } from './module/navigation'
+import { updatePageInfo, useSharedPage } from './module/navigation'
 import { useSharedFile } from './module/shared-file'
 import type { SharedPage } from './module/share-links'
 
@@ -25,9 +25,8 @@ const narrowScreen = matchMedia('(max-width: 799px)')
 
 export function App() {
   const page = useSharedPage()
-  const language = useRunner((state) => getLanguage(page?.language ?? state.language))
   const dark = usePreferences((state) => state.dark)
-  const fileKey = page && 'token' in page ? page.token : page?.kind
+  const fileKey = page && 'token' in page ? page.language + '/' + page.token : page?.kind
 
   useLayoutEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
@@ -35,13 +34,26 @@ export function App() {
 
   return (
     <TooltipProvider delayDuration={400}>
-      <Workspace key={language.id + '/' + (fileKey ?? '')} language={language} page={page} />
+      <Session key={fileKey} page={page} />
     </TooltipProvider>
   )
 }
 
-function Workspace({ language, page }: { language: Language; page: SharedPage | null }) {
-  const { file, connection, issue, reconnect } = useSharedFile(page)
+function Session({ page }: { page: SharedPage | null }) {
+  const shared = useSharedFile(page)
+  const language = useRunner((state) => getLanguage(shared.file?.language ?? page?.language ?? state.language))
+  useLayoutEffect(() => {
+    if (page?.kind === 'room') updatePageInfo(language.id)
+  }, [page, language])
+
+  // Reset the editor and execution on a switch, keeping the room and its document alive.
+  return <Workspace key={language.id} language={language} page={page} {...shared} />
+}
+
+type WorkspaceProps = { language: Language; page: SharedPage | null } & ReturnType<typeof useSharedFile>
+
+function Workspace({ language, page, file, connection, issue, reconnect }: WorkspaceProps) {
+  const waitingForRoom = page?.kind === 'room' && !file
   const [support, setSupport] = useState<LanguageSupport>()
   const [editor, setEditor] = useState<CodeEditor>()
   const [error, setError] = useState('')
@@ -87,11 +99,13 @@ function Workspace({ language, page }: { language: Language; page: SharedPage | 
   }, [editor, run])
 
   useEffect(() => {
+    // An invitation can point to a different language than the room is using now.
+    if (waitingForRoom) return
     language.load().then(
       ({ default: support }) => setSupport(support),
       (error) => setError(String(error)),
     )
-  }, [language])
+  }, [language, waitingForRoom])
 
   const filename = support ? `main.${support.extension}` : ''
   const loading = <Loader aria-label="Loading editor" className="m-auto size-5 animate-spin text-muted-foreground" />
@@ -100,6 +114,7 @@ function Workspace({ language, page }: { language: Language; page: SharedPage | 
     <>
       <Header
         language={language}
+        onRoomLanguageChange={file?.selectLanguage}
         ready={!!editor}
         busy={execution.busy}
         onRun={() => editor && run(editor.getValue())}
@@ -129,6 +144,7 @@ function Workspace({ language, page }: { language: Language; page: SharedPage | 
                   language={language}
                   editor={editor}
                   page={page}
+                  defaultOpen={waitingForRoom && page.seed !== undefined}
                   connection={connection}
                   issue={issue}
                   reconnect={reconnect}

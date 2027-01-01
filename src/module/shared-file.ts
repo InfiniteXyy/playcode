@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CodeEditor } from '../components/editor'
+import type { LanguageId } from '../languages'
 import { readSnapshot, roomRequirements, roomsAvailable, type SharedPage } from './share-links'
 
 export type SharedFile = {
+  language: LanguageId
   code: string
+  selectLanguage?: (id: LanguageId) => void
   bind?: (editor: CodeEditor) => void
 }
 
@@ -33,7 +36,7 @@ export function useSharedFile(page: SharedPage | null) {
     async function open() {
       if (page?.kind === 'snapshot') {
         const code = await readSnapshot(page.token)
-        if (!closed) setFile({ code })
+        if (!closed) setFile({ language: page.language, code })
       } else if (page?.kind === 'room') {
         if (!roomsAvailable) {
           setIssue(roomRequirements)

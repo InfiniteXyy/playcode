@@ -21,7 +21,10 @@ function syncPage(seed?: string) {
   if (share?.kind === 'room' && seed !== undefined) share.seed = seed
   if (!share && language && language !== runner.language) runner.setLanguage(language)
   useSharedPage.setState(share, true)
+  updatePageInfo(id)
+}
 
+export function updatePageInfo(id?: LanguageId) {
   const { title, description, url, schema } = pageInfo(id)
   document.title = title
   document.querySelector<HTMLLinkElement>('link[rel="canonical"]')!.href = url

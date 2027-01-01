@@ -12,7 +12,7 @@ import { ToolButton } from './tool-button'
 import LanguageSelector from './language-selector'
 import Settings from './settings'
 import { cn } from '@/lib/utils'
-import type { Language } from '@/languages'
+import type { Language, LanguageId } from '@/languages'
 import { modifier, usePreferences } from '@/module/preferences'
 
 export function GitHubLink({ className }: { className?: string }) {
@@ -55,13 +55,14 @@ function LayoutControls() {
 
 type Props = {
   language: Language
+  onRoomLanguageChange?: (id: LanguageId) => void
   ready: boolean
   busy: boolean
   onRun: () => void
   onStop: () => void
 }
 
-export default function Header({ language, ready, busy, onRun, onStop }: Props) {
+export default function Header({ language, onRoomLanguageChange, ready, busy, onRun, onStop }: Props) {
   const dark = usePreferences((state) => state.dark)
 
   return (
@@ -75,7 +76,7 @@ export default function Header({ language, ready, busy, onRun, onStop }: Props) 
           <span className="sr-only">Online {language.name} Editor</span>
         </h1>
         <span className="hidden h-6 w-px bg-border sm:block" />
-        <LanguageSelector current={language} />
+        <LanguageSelector current={language} onRoomLanguageChange={onRoomLanguageChange} />
       </div>
       <Button
         size="lg"

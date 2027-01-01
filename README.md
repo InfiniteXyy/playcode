@@ -48,6 +48,7 @@ print(f"\nWeekly total  {sum(rides.values())} km")
 ### Live rooms and code snapshots
 
 - **Edit together.** Choose **Share → Create room → Copy** and send the full link. Opening it joins the room. Participants see each other’s edits, cursors and selections. Undo affects your own edits. Keep at least one tab with the file open so new participants can join. Once everyone leaves, the invitation alone cannot recover the code.
+- **Switch languages together.** Anyone can use the language menu to switch everyone in the room to another language. Each language has its own shared file. A new language opens with its example, and switching back restores the group’s edits. The invitation stays the same and opens the room’s current language and code.
 - **Send one version.** Choose **Share → Copy snapshot link**, including from a live room. The recipient can open, edit and run the copy even after you close your tab. Later changes stay separate. Snapshots support up to 256 KiB of UTF-8 source and 16,384 characters in the complete URL. Messaging apps may truncate long links. Download the file to share larger programs.
 - **Keep your changes.** Shared editors leave your drafts untouched. Use **Share → Leave room** or **Close snapshot**, then **Keep my draft** to return to the original or **Replace draft** to save the current file. Reloading a snapshot restores the linked version. Opening a link never runs code automatically. Each participant runs the program locally and has their own terminal.
 

@@ -16,6 +16,13 @@ async function edit(page: Page, code: string) {
   await page.keyboard.press('Escape')
 }
 
+async function switchLanguage(page: Page, language: string) {
+  await page.locator('.choice').click()
+  await page.getByRole('option', { name: language, exact: true }).click()
+  await expect(page.locator('.choice')).toHaveText(language)
+  await expect(button(page, 'Run')).toBeEnabled()
+}
+
 async function seedPythonDraft(page: Page, code: string) {
   await page.addInitScript((python) => {
     localStorage.setItem(
@@ -185,6 +192,7 @@ test('snapshots carry Unicode and the language, keep both drafts private and nev
   const original = await draft(guest)
   await guest.goto(link)
   await expect(guest.locator('.choice')).toHaveText('JavaScript')
+  await expect(guest.locator('.choice')).toBeDisabled()
   await expect(source(guest)).toHaveText(code)
   await expect(guest.locator('footer')).toContainText('Snapshot')
   await expect(guest.locator('.terminal-pane')).toHaveCount(0)
@@ -276,6 +284,101 @@ test('leaving a shared file preserves drafts edited in other tabs', async ({ pag
   await expect(source(shared)).toHaveText('print(2)')
   await page.reload()
   await expect(source(page)).toHaveText('// new in the other tab')
+})
+
+test('any member can switch the room language without leaving, sharing private drafts or losing edits', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const guest = await browser.newPage()
+  const broker = mockBrokers()
+  const errors: string[] = []
+  for (const tab of [page, guest]) {
+    await broker.connect(tab)
+    tab.on('pageerror', (error) => errors.push(error.message))
+  }
+  await guest.goto(new URL('python/', baseURL).href)
+  await edit(guest, '# private')
+  const original = await draft(guest)
+  await page.goto('./javascript/')
+  const seed = 'console.log("started"); while (true) {}'
+  await edit(page, seed)
+  const link = await startRoom(page)
+  await guest.goto(link)
+  await expect(source(guest)).toHaveText(seed)
+  await button(page, 'Run').click()
+  await expect(page.locator('.terminal-pane')).toContainText('started')
+  const attempts = broker.attempts()
+  await switchLanguage(guest, 'Python')
+  for (const tab of [page, guest]) {
+    await expect(tab.locator('.choice')).toHaveText('Python')
+    await expect(tab).toHaveTitle('Online Python Editor – PlayCode')
+    await expect(tab.getByRole('heading', { name: 'main.py' })).toBeVisible()
+    await expect(source(tab)).toHaveText('print("Hello, Python!")')
+    await expect(tab.locator('footer')).toContainText('2 online')
+    await expect(tab).toHaveURL(link)
+    await expect(tab.getByRole('dialog')).toHaveCount(0)
+  }
+  await expect(page.locator('.terminal-pane, iframe')).toHaveCount(0)
+  const python = 'print("room")'
+  await edit(guest, python)
+  await expect(source(page)).toHaveText(python)
+  await button(page, 'Share').click()
+  await expect(page.getByLabel('Room link', { exact: true })).toHaveValue(link)
+  const snapshot = await copyLink(page, 'Copy snapshot link')
+  expect(snapshot.split('#')[0]).toBe(new URL('python/', baseURL).href)
+
+  await switchLanguage(page, 'JavaScript')
+  for (const tab of [page, guest]) {
+    await expect(source(tab)).toHaveText(seed)
+    await expect(tab.locator('.terminal-pane')).toHaveCount(0)
+  }
+  await edit(page, '')
+  await expect(source(guest)).toHaveText('')
+  await switchLanguage(page, 'Python')
+  await expect(source(guest)).toHaveText(python)
+  await guest.locator('.source .view-line').first().click()
+  await guest.keyboard.press('ControlOrMeta+z')
+  await expect(source(page)).toHaveText('print("Hello, Python!")')
+  expect(broker.attempts()).toBe(attempts)
+  expect(await draft(guest)).toBe(original)
+
+  await button(guest, 'Share').click()
+  await button(guest, 'Leave room').click()
+  await button(guest, 'Keep my draft').click()
+  await expect(source(guest)).toHaveText('# private')
+  await page.reload()
+  await expect(source(page)).toHaveText('print("Hello, Python!")')
+  await guest.goto(link)
+  await expect(source(guest)).toHaveText('print("Hello, Python!")')
+  await switchLanguage(guest, 'JavaScript')
+  await expect(source(page)).toHaveText('')
+  expect(errors).toEqual([])
+  await guest.close()
+})
+
+test('reconnecting follows a language switch and merges offline edits into their original file', async ({
+  page,
+  browser,
+}) => {
+  const guest = await browser.newPage()
+  const broker = mockBrokers()
+  for (const tab of [page, guest]) await broker.connect(tab)
+  await page.goto('./javascript/')
+  const link = await startRoom(page)
+  await guest.goto(link)
+  await expect(source(guest)).toContainText('JavaScript')
+  await guest.context().setOffline(true)
+  await expect(guest.locator('footer')).toContainText('Offline')
+  await switchLanguage(page, 'Python')
+  await edit(page, 'print(42)')
+  await edit(guest, '// offline edit')
+  await guest.context().setOffline(false)
+  await expect(source(guest)).toHaveText('print(42)')
+  await switchLanguage(guest, 'JavaScript')
+  for (const tab of [page, guest]) await expect(source(tab)).toHaveText('// offline edit')
+  await guest.close()
 })
 
 test('WebSocket rooms merge both sides of a mobile network switch and preserve local undo', async ({
@@ -491,6 +594,10 @@ test('three peers receive the full multiline file and can undo a shared reset', 
   for (const tab of [page, guest, late]) {
     await expect(tab.locator('footer')).toContainText('3 online', { timeout: 15000 })
   }
+  await switchLanguage(guest, 'JavaScript')
+  for (const tab of [page, guest, late]) await expect(source(tab)).toContainText('JavaScript')
+  await switchLanguage(late, 'Python')
+  for (const tab of [page, guest, late]) await expect(source(tab)).toContainText('line 0')
   const downloaded = late.waitForEvent('download')
   await button(late, 'Download code').click()
   const file = await downloaded
@@ -597,6 +704,7 @@ test('only the creator seeds an empty room, and an expired invitation never shar
   await expect(source(late)).toHaveText('// after host left')
   await late.goto(link)
   await expect(late.getByText('Waiting for room code…')).toBeVisible()
+  await expect(late.locator('.choice')).toBeDisabled()
   await expect(button(late, 'Run')).toBeDisabled()
   await expect(source(late)).toHaveCount(0)
   await button(late, 'Back to draft').click()

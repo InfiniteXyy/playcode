@@ -4,7 +4,7 @@ import Check from '~icons/lucide/check'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
-import { catalog, type Language } from '@/languages'
+import { catalog, type Language, type LanguageId } from '@/languages'
 import { languageHref, selectLanguage, useSharedPage } from '@/module/navigation'
 import { cn } from '@/lib/utils'
 
@@ -37,8 +37,14 @@ function Label({ language }: { language: Language }) {
   )
 }
 
-export default function LanguageSelector({ current }: { current: Language }) {
+type Props = {
+  current: Language
+  onRoomLanguageChange?: (id: LanguageId) => void
+}
+
+export default function LanguageSelector({ current, onRoomLanguageChange }: Props) {
   const shared = useSharedPage()
+  const select = shared ? onRoomLanguageChange : selectLanguage
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
 
@@ -56,8 +62,8 @@ export default function LanguageSelector({ current }: { current: Language }) {
           size="lg"
           className="choice w-33 gap-2 bg-card px-2.5 text-[13px] shadow-xs max-[360px]:w-30 max-[360px]:gap-1.5 max-[360px]:px-1.5 sm:w-35 sm:px-3 sm:text-sm min-[900px]:w-38 min-[900px]:gap-2.5"
           aria-label={`Language, ${current.name}`}
-          disabled={!!shared}
-          title={shared ? 'Return to your draft to change languages' : undefined}
+          disabled={!select}
+          title={shared && shared.kind !== 'room' ? 'Return to your draft to change languages' : undefined}
         >
           <Label language={current} />
           <ChevronDown className="ml-auto text-muted-foreground" aria-hidden />
@@ -72,6 +78,9 @@ export default function LanguageSelector({ current }: { current: Language }) {
       >
         <Command label="Languages" loop defaultValue={current.id} shouldFilter={false}>
           <CommandInput placeholder="Search languages…" aria-label="Search languages" onValueChange={setQuery} />
+          {onRoomLanguageChange && (
+            <p className="px-3.5 pt-2.5 text-xs text-muted-foreground">Your choice applies to everyone in this room.</p>
+          )}
           <CommandList>
             <CommandEmpty>No languages found</CommandEmpty>
             {searchLanguages(query).map((language) => (
@@ -81,12 +90,13 @@ export default function LanguageSelector({ current }: { current: Language }) {
                 value={language.id}
                 onSelect={() => {
                   setOpen(false)
-                  selectLanguage(language.id)
+                  select?.(language.id)
                 }}
               >
                 <a
-                  href={languageHref(language.id)}
+                  href={shared ? undefined : languageHref(language.id)}
                   onClickCapture={(event) => {
+                    if (shared) return
                     // Let modified clicks open the link without also switching the current editor.
                     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) event.stopPropagation()
                     else event.preventDefault()

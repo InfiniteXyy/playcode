@@ -4,27 +4,28 @@ import { brokers, createRelay, type Relay } from './room-relay'
 import * as Y from 'yjs'
 import { MonacoBinding } from 'y-monaco'
 import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness'
+import { languageIds, languages, type LanguageId } from '../languages/metadata'
 import { base64Url, decodeBase64Url, type RoomLink } from './share-links'
 import type { Connection, SharedFile } from './shared-file'
 
 export function join(
-  { language, token, seed }: RoomLink,
+  { language: initialLanguage, token, seed }: RoomLink,
   onFile: (file: SharedFile) => void,
   onStatus: (status: Connection) => void,
   onIssue: (message: string) => void,
 ) {
   const [id, password] = token.split('.')
-  const name = language + '/' + id
+  // The invitation identifies the room even after its active language changes.
+  const name = initialLanguage + '/' + id
   const topic = 'playcode/v1/' + name
+  const cacheKey = 'playcode-room:' + initialLanguage + ':' + token
   const relays: Relay[] = []
   let direct: ReturnType<typeof connectDirect> | undefined
   const doc = new Y.Doc()
-  const source = doc.getText('code')
-  const meta = doc.getMap('file')
+  const meta = doc.getMap<LanguageId>('file')
   const awareness = new Awareness(doc)
-  let history: Y.UndoManager | undefined
-  const cacheKey = 'playcode-room:' + language + ':' + token
-  let ready = false
+  const histories = new Map<LanguageId, Y.UndoManager>()
+  let active: LanguageId | undefined
   let closed = false
 
   let online = false
@@ -115,7 +116,7 @@ export function join(
       relay.send(packet.hello, Y.encodeStateVector(doc), from)
     } else if (kind === packet.hello || kind === packet.reply) {
       if (kind === packet.hello) relay.send(packet.reply, Y.encodeStateVector(doc), from)
-      if (ready) {
+      if (active) {
         // Exchange both directions, including delete-only changes with identical state vectors.
         const missing = Y.encodeStateAsUpdate(doc, body)
         if (missing.length > 2) sendUpdate(relay, missing, from)
@@ -133,28 +134,46 @@ export function join(
     pending.clear()
   }
 
-  // The marker distinguishes an intentionally empty file from a peer still waiting for its first update.
-  doc.on('update', (update: Uint8Array, origin) => {
-    if (!ready && meta.get('language') === language) {
-      ready = true
-      onFile({
-        code: source.toString(),
-        bind(editor) {
-          const model = editor.getModel()!
-          const binding = new MonacoBinding(source, model, new Set([editor]), awareness)
-          const undoManager = new Y.UndoManager(source, { trackedOrigins: new Set([binding]) })
-          history = undoManager
-          // Both Monaco's keybindings and its context menu dispatch to the active model.
-          // Offset-based undo would overwrite concurrent changes made by another editor.
-          Object.assign(model, {
-            undo: () => undoManager.undo(),
-            redo: () => undoManager.redo(),
-            canUndo: () => undoManager.canUndo(),
-            canRedo: () => undoManager.canRedo(),
-          })
-        },
-      })
+  function sourceFor(language: LanguageId) {
+    return doc.getText(language === initialLanguage ? 'code' : 'code:' + language)
+  }
+
+  // The language also marks a room as ready, even when its current file is empty.
+  meta.observe(() => {
+    const language = meta.get('language')
+    if (!language || !languageIds.includes(language) || language === active) return
+    if (active) {
+      histories.get(active)?.stopCapturing()
+      awareness.setLocalStateField('selection', null)
     }
+    active = language
+    const source = sourceFor(language)
+    // Track local bindings across editor remounts without retaining disposed editors.
+    const undoManager =
+      histories.get(language) ?? new Y.UndoManager(source, { trackedOrigins: new Set([MonacoBinding]) })
+    histories.set(language, undoManager)
+    onFile({
+      language,
+      code: source.toString(),
+      selectLanguage(id) {
+        if (!closed && id !== active) meta.set('language', id)
+      },
+      bind(editor) {
+        const model = editor.getModel()!
+        new MonacoBinding(source, model, new Set([editor]), awareness)
+        // Both Monaco's keybindings and its context menu dispatch to the active model.
+        // Offset-based undo would overwrite concurrent changes made by another editor.
+        Object.assign(model, {
+          undo: () => undoManager.undo(),
+          redo: () => undoManager.redo(),
+          canUndo: () => undoManager.canUndo(),
+          canRedo: () => undoManager.canRedo(),
+        })
+      },
+    })
+  })
+
+  doc.on('update', (update: Uint8Array, origin) => {
     digest = undefined
     direct?.sendUpdate(update, origin)
     // Mobile keyboards can produce a separate transaction per character during one paste.
@@ -167,8 +186,12 @@ export function join(
 
   if (seed !== undefined) {
     doc.transact(() => {
-      meta.set('language', language)
-      source.insert(0, seed.replace(/\r\n?/g, '\n'))
+      // Only the creator seeds examples, so concurrent first switches cannot duplicate them.
+      for (const language of languageIds) {
+        const code = language === initialLanguage ? seed.replace(/\r\n?/g, '\n') : languages[language].example
+        sourceFor(language).insert(0, code)
+      }
+      meta.set('language', initialLanguage)
     })
   } else {
     // Restore a reload in this tab using the original CRDT operations, never the local language draft.
@@ -181,7 +204,7 @@ export function join(
   }
 
   function saveForReload() {
-    if (!ready) return
+    if (!active) return
     flush()
     try {
       sessionStorage.setItem(cacheKey, base64Url(Y.encodeStateAsUpdate(doc)))
@@ -215,7 +238,7 @@ export function join(
 
   function reconnect() {
     // Keep offline edits in their own undo group even on a very quick network change.
-    history?.stopCapturing()
+    if (active) histories.get(active)?.stopCapturing()
     direct?.close()
     direct = undefined
     awareness.setLocalState(awareness.getLocalState())
