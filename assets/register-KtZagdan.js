@@ -1,1 +1,0 @@
-import{t as e}from"./_.contribution-Bc9TW6S3.js";import{o as t}from"./index-BgByk_Rb.js";e({id:`c`,extensions:[`.c`,`.h`],aliases:[`C`,`c`],loader:()=>t(()=>import(`./cpp-C7h46wYY.js`),[])}),e({id:`cpp`,extensions:[`.cpp`,`.cc`,`.cxx`,`.hpp`,`.hh`,`.hxx`],aliases:[`C++`,`Cpp`,`cpp`],loader:()=>t(()=>import(`./cpp-C7h46wYY.js`),[])});
